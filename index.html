@@ -666,7 +666,7 @@
     // Annotations are loaded from staticman.yml via Staticman comments
     const annotations = {
       '1942-05-07-agnes-to-all': {
-        'I had killed Robert\'s pet goat': 'This is the infamous goat incident'
+        "I had killed Robert's pet goat": 'This is the infamous goat incident'
       }
     };
 
@@ -680,39 +680,29 @@
       // Get annotations for this episode
       const epAnnotations = annotations[episodeId] || {};
 
-      // Find the longest string match to avoid conflicts with nested annotations
+      // Sort by length descending to avoid conflicts
       const entries = Object.entries(epAnnotations);
       entries.sort((a, b) => b[0].length - a[0].length);
 
-      // Apply annotations: replace annotated text with linked highlight
+      // Apply annotations by replacing text with wrapped version
       for (const [original, note] of entries) {
-        const escapedText = original
+        const escapedOriginal = original
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;');
 
-        // Replace with annotation-wrapped text
-        const annotationHTML = `<span class="annotation" data-note="${original}">${escapedText}</span>`;
+        const escapedNote = note
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/"/g, '&quot;')
+          .replace(/>/g, '&gt;');
 
-        // Walk the DOM and replace text tokens
-        const walker = document.createTreeWalker(escaped, NodeFilter.SHOW_TEXT);
-        let node;
-        const nodesToReplace = [];
-
-        while (node = walker.nextNode()) {
-          if (node.parentElement && !node.parentElement.classList.contains('annotation')) {
-            nodesToReplace.push(node);
-          }
-        }
-
-        // Renote handling: just use innerHTML with escaped content
-        escaped = escaped.replace(escapedText, annotationHTML);
+        // Replace the text with annotation-wrapped version
+        escaped = escaped.replace(escapedOriginal, 
+          `<span class="annotation" data-note="${escapedNote}">${escapedOriginal}</span>`);
       }
 
-      // Create a fragment with the annotated text
-      const template = document.createElement('template');
-      template.innerHTML = escaped;
-      return template.innerHTML;
+      return escaped;
     }
 
     function addTextDownloads(id) {

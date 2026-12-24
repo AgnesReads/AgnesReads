@@ -290,9 +290,9 @@
       white-space: pre-wrap;
       font-size: 1.02rem;
       line-height: 1.8;
-      background: #fff;
+      background: rgba(253, 253, 251, 0.50);
       padding: 1.5rem;
-      border: 1px solid #eee;
+      border: 1px solid rgba(238, 238, 238, 0.50);
       border-radius: 8px;
       max-height: 600px;
       overflow-y: auto;
@@ -339,6 +339,21 @@
       color: #999;
       border-top: 1px solid #e8e4df;
       margin-top: 2rem;
+    }
+    .resize-btn {
+      margin-top: 0.75rem;
+      padding: 0.4rem 0.9rem;
+      font-size: 0.8rem;
+      font-family: Georgia, 'Times New Roman', serif;
+      color: #555;
+      background: #f4f1ec;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .resize-btn:hover {
+      background: #e8e4df;
     }
 
     /* ── Responsive ────────────────────────────────── */
@@ -429,6 +444,10 @@
 
   <footer>
     Agnes Reads &middot; Season 1 &middot; Family archive
+    <br>
+    <button id="resizeBtn" class="resize-btn" title="Open in new window">
+      ⛶ Pop out
+    </button>
   </footer>
 
   <!-- ════════════════════════════════════════════════════════════
@@ -453,7 +472,7 @@
         season: 1,
         readers: "Agnes",
         duration: "13 min",
-        description: "Agnes wrote from Buffalo, Wyoming that the rain had finally cleared and the sun was shining. School was almost out—only two regular days left. Robert's pet goat had met an untimely end. There was terrible scarce help on the ranch that year, so she expected Bill and her Dad to do most of the farming by themselves. She had always wanted to learn to irrigate and drive six up. She spent a nice Sunday up in the mountains at the cabin and looked forward to visiting her new house."
+        description: "Agnes wrote from Buffalo, Wyoming in the spring of 1942, discussing the end of the school year and the scarcity of farm help. She mentioned the death of Robert's pet goat, a trip to the mountains, a flat tire with friends, and her anticipation of visiting her family's new house. She also wrote about class day at school and the coming of spring."
       },
       {
         id: "1942-12-27-agnes-to-don-and-edna",
@@ -462,7 +481,16 @@
         season: 1,
         readers: "Agnes",
         duration: "12 min",
-        description: "Agnes wrote that the family had car trouble coming down—a connecting rod and bearing burned out—so she had a little extra time to herself. She was having a very nice time in Cheyenne. Her brother Shanghai had gotten lots of time off; they had seen quite a bit of him. He looked so very handsome in his uniform. She had taken a whole roll of film of him, being careful not to take any buildings. He would send some when they were developed. She was very pleased with her Christmas gift. She would miss Mrs. Sheil, their music teacher, who had left them for good after the concert. She had enjoyed the Capitol building; it brought her American Government book to life."
+        description: "Agnes wrote from Cheyenne, Wyoming in late December 1942, describing the car trouble that delayed her journey home. She mentioned her brother Shanghai was visiting from Fort Warren, looking very handsome in his uniform, and expressed pleasure at her Christmas gift. She also reflected on the music teacher who had recently left the school."
+      },
+      {
+        id: "1943-01-04-agnes-to-donnie",
+        title: "Letter from Agnes to Donnie",
+        date: "1943-01-04",
+        season: 1,
+        readers: "Agnes",
+        duration: "10 min",
+        description: "Agnes wrote from Buffalo, Wyoming in the winter of 1942-43 to Donnie, mentioning his new baby brother, her brother Shanghai in his army uniform, and the farm animals. She discussed skiing, a stray kitten they'd found, and expressed hope that she might visit Seattle the following fall to see her family."
       }
     ];
 
@@ -711,6 +739,9 @@
     // Back + nav listeners
     document.getElementById('backToList').addEventListener('click', e => {
       e.preventDefault();
+      // Clear the hash so the URL changes and future clicks on the same
+      // episode link will trigger hashchange
+      history.pushState(null, '', location.pathname + location.search);
       showList();
     });
 
@@ -738,6 +769,7 @@
       } else if (e.key === 'ArrowRight' && currentIdx < EPISODES.length - 1) {
         location.hash = '#letter/' + (currentIdx + 1);
       } else if (e.key === 'Escape') {
+        history.pushState(null, '', location.pathname + location.search);
         showList();
       } else if (e.key === ' ') {
         // Only toggle if in reader
@@ -755,6 +787,24 @@
       d.textContent = s;
       return d.innerHTML;
     }
+
+    // ── Resize window to match image aspect ratio ─────
+    // Note: window.resizeTo() is blocked by browsers for security reasons
+    // unless the window was opened by window.open(). Instead, we'll
+    // provide a link to open the page in a new window with the proper dimensions.
+    const img = new Image();
+    img.src = 'images/agnes_beach.jpg';
+    img.onload = function() {
+      const ratio = img.naturalWidth / img.naturalHeight;
+      const targetH = 800;
+      const targetW = Math.round(targetH * ratio);
+      
+      document.getElementById('resizeBtn').addEventListener('click', function() {
+        // Open in a new window with the image's aspect ratio
+        window.open(location.href, '_blank', 
+          `width=${targetW},height=${targetH},resizable=yes,scrollbars=yes`);
+      });
+    };
 
     // ── Init ───────────────────────────────────────────────────
     init();

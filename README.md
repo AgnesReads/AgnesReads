@@ -55,6 +55,16 @@ The audio readings are generated using a zero-shot voice synthesis pipeline:
 - **`src/tts_letter.py`** — Python script that synthesizes speech from the letter text using zero-shot voice cloning
 - **`src/audio/*`** — Introductory audio clips from Agnes's memoir DVD, used as reference samples for the voice model
 
+The synthesized WAV files are encoded to MP3 using ffmpeg:
+
+```bash
+ffmpeg -i season1/audio/1942-12-27-agnes-to-don-and-edna.wav \
+  -c:a libmp3lame -b:a 96k \
+  season1/audio/1942-12-27-agnes-to-don-and-edna.mp3
+```
+
+This encodes the WAV to a 96kbps MP3 using the libmp3lame codec.
+
 ## Serving
 
 This site is designed for GitHub Pages. Simply push the contents of this directory to a GitHub repository and enable Pages from the settings.

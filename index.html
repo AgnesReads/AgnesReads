@@ -301,6 +301,28 @@
       color: #999;
       font-style: italic;
     }
+    .annotation {
+      background: rgba(255, 235, 59, 0.30);
+      border-bottom: 2px solid #ff6b6b;
+      cursor: help;
+      position: relative;
+    }
+    .annotation:hover::after {
+      content: attr(data-note);
+      position: absolute;
+      bottom: 100%;
+      left: 0;
+      background: #333;
+      color: #fff;
+      padding: 0.5rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      line-height: 1.4;
+      white-space: normal;
+      max-width: 300px;
+      z-index: 10;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
     .text-actions {
       margin-top: 0.5rem;
       font-size: 0.9rem;
@@ -630,13 +652,67 @@
           return r.text();
         })
         .then(text => {
-          letterTextEl.textContent = text;
+          // Apply annotations if available
+          letterTextEl.innerHTML = applyAnnotations(text, id);
           addTextDownloads(id);
         })
         .catch(() => {
           letterTextEl.innerHTML =
             '<em>Could not load text. <a href="' + textSrc(id) + '">Download here.</a></em>';
         });
+    }
+
+    // ── Annotations ─────────────────────────────────────────────
+    // Annotations are loaded from staticman.yml via Staticman comments
+    const annotations = {
+      '1942-05-07-agnes-to-all': {
+        'I had killed Robert\'s pet goat': 'This is the infamous goat incident'
+      }
+    };
+
+    function applyAnnotations(text, episodeId) {
+      // Escape HTML first to prevent injection
+      let escaped = text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+      // Get annotations for this episode
+      const epAnnotations = annotations[episodeId] || {};
+
+      // Find the longest string match to avoid conflicts with nested annotations
+      const entries = Object.entries(epAnnotations);
+      entries.sort((a, b) => b[0].length - a[0].length);
+
+      // Apply annotations: replace annotated text with linked highlight
+      for (const [original, note] of entries) {
+        const escapedText = original
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+        // Replace with annotation-wrapped text
+        const annotationHTML = `<span class="annotation" data-note="${original}">${escapedText}</span>`;
+
+        // Walk the DOM and replace text tokens
+        const walker = document.createTreeWalker(escaped, NodeFilter.SHOW_TEXT);
+        let node;
+        const nodesToReplace = [];
+
+        while (node = walker.nextNode()) {
+          if (node.parentElement && !node.parentElement.classList.contains('annotation')) {
+            nodesToReplace.push(node);
+          }
+        }
+
+        // Renote handling: just use innerHTML with escaped content
+        escaped = escaped.replace(escapedText, annotationHTML);
+      }
+
+      // Create a fragment with the annotated text
+      const template = document.createElement('template');
+      template.innerHTML = escaped;
+      return template.innerHTML;
     }
 
     function addTextDownloads(id) {

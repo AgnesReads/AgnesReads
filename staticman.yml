@@ -1,0 +1,46 @@
+# Staticman configuration for AgnesReads annotations
+# https://staticman.net/docs/
+moderation: true
+comments:
+  enabled: true
+  pathway: /season1
+  collections:
+    annotations:
+      folder: /data/annotations
+      filename: "{fields.slug}.yml"
+      format: yml
+      template: |
+        # Annotations for {fields.slug}
+        # Submitted via Staticman on {fields.date}
+        context: "{fields.context}"
+        highlights:
+          {fields.highlights}
+  slug:
+    cleansify: true
+    caption:
+      from: "title"
+  fields:
+    slug:
+      type: string
+      label: "Episode slug"
+      validation:
+        - required: true
+    context:
+      type: string
+      label: "Context or meaning"
+      validation:
+        - required: true
+        - maxLength: 2000
+    highlights:
+      type: string
+      label: "Highlighted text (120 characters max)"
+      validation:
+        - required: true
+        - maxLength: 120
+
+  collections_root: /_data
+  allowed_fields:
+    - slug
+    - context
+    - highlights
+  shortcode_prefix: "staticman"

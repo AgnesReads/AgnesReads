@@ -18,44 +18,13 @@
     a { color: #555; }
     a:hover { text-decoration: underline; }
 
-    /* ── Hero / header ──────────────────────────────── */
-    .hero {
-      position: relative;
-      width: 100%;
-      max-height: 480px;
-      overflow: hidden;
-      background: #2c3e50;
-    }
-    .hero img {
-      display: block;
-      width: 100%;
-      height: 100%;
-      max-height: 480px;
-      object-fit: cover;
-      object-position: center 30%;
-      opacity: 0.85;
-    }
-    .hero-overlay {
-      position: absolute;
+    /* ── Fixed background image ───────────────────── */
+    .bg-image {
+      position: fixed;
       inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      color: #fff;
-      text-shadow: 0 2px 12px rgba(0,0,0,0.6);
-      padding: 1rem;
-    }
-    .hero-overlay h1 {
-      font-size: 2.2rem;
-      margin: 0 0 0.3rem;
-      letter-spacing: 0.04em;
-    }
-    .hero-overlay p {
-      font-size: 1.05rem;
-      margin: 0;
-      opacity: 0.9;
+      z-index: -1;
+      background: url('images/agnes_beach.jpg') center / cover no-repeat;
+      opacity: 0.35;
     }
 
     /* ── Main layout ────────────────────────────────── */
@@ -63,6 +32,30 @@
       max-width: 780px;
       margin: 0 auto;
       padding: 1.5rem 1rem 3rem;
+    }
+
+    /* ── Content panel (obscures background) ────────── */
+    .content-panel {
+      background: rgba(253, 253, 251, 0.50);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+    }
+
+    /* ── Page header (title / tagline) ────────────── */
+    .page-header {
+      text-align: center;
+      padding: 2rem 0 1rem;
+    }
+    .page-header h1 {
+      font-size: 2.2rem;
+      margin: 0 0 0.25rem;
+      letter-spacing: 0.04em;
+    }
+    .page-header p {
+      font-size: 1.05rem;
+      margin: 0;
+      color: #555;
     }
 
     /* ── Season nav / tabs ──────────────────────────── */
@@ -90,10 +83,8 @@
       border-bottom: none;
     }
     .episode-list a {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      padding: 0.85rem 0.25rem;
+      display: block;
+      padding: 1.25rem 0.25rem;
       text-decoration: none;
       color: #333;
       transition: background 0.15s;
@@ -104,13 +95,26 @@
       text-decoration: none;
     }
     .episode-label {
-      font-size: 1.05rem;
+      font-size: 1.2rem;
+      margin: 0 0 0.35rem;
+      font-weight: normal;
+      font-style: normal;
     }
     .episode-meta {
-      font-size: 0.85rem;
-      color: #888;
-      white-space: nowrap;
-      margin-left: 0.75rem;
+      display: block;
+      font-size: 0.8rem;
+      color: #999;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.5rem;
+    }
+    .episode-desc {
+      margin: 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #555;
+      max-height: 4.5em;
+      overflow: hidden;
     }
 
     /* ── Episode reader (detail view) ───────────────── */
@@ -176,7 +180,17 @@
     .reader-subtitle {
       font-size: 0.95rem;
       color: #666;
+      margin: 0 0 0.75rem;
+    }
+    .reader-description {
+      font-size: 0.95rem;
+      line-height: 1.6;
+      color: #555;
       margin: 0 0 1.25rem;
+      padding: 0.75rem 1rem;
+      background: #f4f1ec;
+      border-left: 3px solid #333;
+      border-radius: 0 6px 6px 0;
     }
 
     /* ── Audio player ───────────────────────────────── */
@@ -329,9 +343,9 @@
 
     /* ── Responsive ────────────────────────────────── */
     @media (max-width: 600px) {
-      .hero { max-height: 320px; }
-      .hero-overlay h1 { font-size: 1.5rem; }
-      .hero-overlay p { font-size: 0.9rem; }
+      .page-header { padding: 1.25rem 0 0.75rem; }
+      .page-header h1 { font-size: 1.5rem; }
+      .page-header p { font-size: 0.9rem; }
       .player { flex-direction: column; text-align: center; }
       .pdf-frame { height: 400px; }
       .letter-text { max-height: 400px; }
@@ -340,19 +354,19 @@
 </head>
 <body>
 
-  <!-- ═══ HERO ═══ -->
-  <div class="hero">
-    <img src="images/agnes_beach.jpg" alt="Agnes at the beach">
-    <div class="hero-overlay">
-      <h1>Agnes Reads</h1>
-      <p>Letters from the family archive</p>
-    </div>
-  </div>
+  <!-- ═══ FIXED BACKGROUND IMAGE ═══ -->
+  <div class="bg-image"></div>
 
   <div class="container">
 
+    <!-- ═══ PAGE HEADER ═══ -->
+    <div class="page-header">
+      <h1>Agnes Reads</h1>
+      <p>Letters from the family archive</p>
+    </div>
+
     <!-- ═══ VIEW: EPISODE LIST (LANDING) ═══ -->
-    <div id="view-list">
+    <div id="view-list" class="content-panel">
       <section class="season-section" id="season-1-section">
         <h2 class="season-title">Season 1</h2>
         <ul class="episode-list" id="episode-list-1">
@@ -362,7 +376,7 @@
     </div>
 
     <!-- ═══ VIEW: EPISODE READER (DETAIL) ═══ -->
-    <div id="view-reader" class="reader">
+    <div id="view-reader" class="reader content-panel">
       <div class="reader-nav">
         <a href="#" class="back-link" id="backToList">&larr; All Episodes</a>
         <div class="nav-arrows">
@@ -373,6 +387,9 @@
 
       <h1 class="reader-title" id="readerTitle"></h1>
       <p class="reader-subtitle" id="readerSubtitle"></p>
+
+      <!-- Description -->
+      <p class="reader-description" id="readerDescription"></p>
 
       <!-- Audio player -->
       <div class="player">
@@ -435,7 +452,8 @@
         date: "1942-05-07",
         season: 1,
         readers: "Agnes",
-        duration: "13 min"
+        duration: "13 min",
+        description: "Agnes wrote from Buffalo, Wyoming that the rain had finally cleared and the sun was shining. School was almost out—only two regular days left. Robert's pet goat had met an untimely end. There was terrible scarce help on the ranch that year, so she expected Bill and her Dad to do most of the farming by themselves. She had always wanted to learn to irrigate and drive six up. She spent a nice Sunday up in the mountains at the cabin and looked forward to visiting her new house."
       },
       {
         id: "1942-12-27-agnes-to-don-and-edna",
@@ -443,7 +461,8 @@
         date: "1942-12-27",
         season: 1,
         readers: "Agnes",
-        duration: "12 min"
+        duration: "12 min",
+        description: "Agnes wrote that the family had car trouble coming down—a connecting rod and bearing burned out—so she had a little extra time to herself. She was having a very nice time in Cheyenne. Her brother Shanghai had gotten lots of time off; they had seen quite a bit of him. He looked so very handsome in his uniform. She had taken a whole roll of film of him, being careful not to take any buildings. He would send some when they were developed. She was very pleased with her Christmas gift. She would miss Mrs. Sheil, their music teacher, who had left them for good after the concert. She had enjoyed the Capitol building; it brought her American Government book to life."
       }
     ];
 
@@ -514,11 +533,15 @@
       let html = '';
       // For now just season 1; we could iterate seasons if needed
       const s1 = seasons[1] || [];
-      s1.forEach(ep => {
+      // Sort episodes by id (chronological order)
+      const sorted = [...s1].sort((a, b) => a.id.localeCompare(b.id));
+
+      sorted.forEach(ep => {
         html += `<li>
           <a href="#letter/${ep.index}">
-            <span class="episode-label">${escHtml(ep.title)}</span>
             <span class="episode-meta">${ep.date}</span>
+            <h3 class="episode-label">${escHtml(ep.title)}</h3>
+            <p class="episode-desc">${escHtml(ep.description)}</p>
           </a>
         </li>`;
       });
@@ -543,6 +566,12 @@
       // Title
       readerTitle.textContent = ep.title;
       readerSubtitle.textContent = ep.date;
+
+      // Show description on detail page
+      const desc = ep.description || '';
+      const descEl = document.getElementById('readerDescription');
+      descEl.textContent = desc;
+      descEl.style.display = desc ? 'block' : 'none';
 
       // Audio
       audioEl.src = audioSrc(ep.id);

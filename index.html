@@ -651,9 +651,9 @@
       <!-- Original scans -->
       <div class="pdf-section" id="pdfSection">
         <h3>Original Scans</h3>
-        <object class="pdf-frame" id="pdfFrame" type="application/pdf"></object>
+        <object class="pdf-frame" id="pdfFrame" type="application/pdf" style="display: none;"></object>
         <div class="pdf-pages" id="pdfPages"></div>
-        <div class="download-row"><a id="pdfDownload" href="#" download>&#11015; .pdf</a></div>
+        <div class="download-row"><a id="pdfLink" href="#" target="_blank" rel="noopener">Open PDF &#8599;</a></div>
       </div>
     </div>
 
@@ -797,7 +797,7 @@
     const durationEl      = document.getElementById('duration');
     const pdfFrame        = document.getElementById('pdfFrame');
     const pdfPages        = document.getElementById('pdfPages');
-    const pdfDownload     = document.getElementById('pdfDownload');
+    const pdfLink         = document.getElementById('pdfLink');
     const letterTextEl    = document.getElementById('letterText');
     const textDownloads   = document.getElementById('textDownloads');
 
@@ -1065,35 +1065,37 @@
     }
 
     // ── Original scans ────────────────────────────────────────
-    // Computers show the PDF in the browser's own viewer. Phones and tablets
-    // cannot do that inside a page, so there we draw each page with PDF.js.
-    const drawScans = !navigator.pdfViewerEnabled ||
-      /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPad
-
+    // Each page is drawn with PDF.js, which works on phones as well. If that
+    // fails, fall back to the browser's own viewer, and then to just the link.
     let scansObserver;
 
     function showScans(id) {
       if (scansObserver) scansObserver.disconnect();
-      pdfDownload.href = pdfSrc(id);
-      pdfPages.textContent = '';
-      pdfFrame.style.display = drawScans ? 'none' : '';
-      if (!drawScans) {
-        pdfFrame.data = pdfSrc(id);
-        return;
-      }
-
-      // Wait until the reader scrolls near the scans, to save phone data.
+      pdfLink.href = pdfSrc(id);
+      pdfFrame.style.display = 'none';
+      pdfFrame.removeAttribute('data');
       pdfPages.innerHTML = '<span class="loading">Loading\u2026</span>';
+
+      // Wait until the reader scrolls near the scans, to save data.
       scansObserver = new IntersectionObserver(entries => {
         if (!entries.some(e => e.isIntersecting)) return;
         scansObserver.disconnect();
         drawPdf(id).catch(err => {
           console.error(err);
-          if (id === currentEpisodeId) pdfPages.textContent = 'Could not show the scans here. Use the link below to open them.';
+          if (id === currentEpisodeId) showScansFallback(id);
         });
       }, { rootMargin: '600px' });
       scansObserver.observe(pdfPages);
+    }
+
+    function showScansFallback(id) {
+      if (navigator.pdfViewerEnabled) {
+        pdfPages.textContent = '';
+        pdfFrame.data = pdfSrc(id);
+        pdfFrame.style.display = '';
+      } else {
+        pdfPages.textContent = 'Could not show the scans here. Use the link below to open them.';
+      }
     }
 
     async function drawPdf(id) {

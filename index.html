@@ -268,14 +268,14 @@
       border-radius: 8px;
       background: #f9f9f9;
     }
-    .pdf-fallback {
-      display: none;
-      padding: 1.5rem;
-      background: #f9f9f9;
-      border: 1px dashed #ccc;
+    .pdf-pages canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      margin-bottom: 0.75rem;
+      background: #fff;
+      border: 1px solid #ddd;
       border-radius: 8px;
-      text-align: center;
-      color: #666;
     }
 
     /* ── Letter text section ───────────────────────── */
@@ -639,17 +639,6 @@
       </div>
       <audio id="audio" preload="metadata"></audio>
 
-      <!-- PDF viewer -->
-      <div class="pdf-section">
-        <h3>Original Scans</h3>
-        <object class="pdf-frame" id="pdfFrame" data="" type="application/pdf">
-          <div class="pdf-fallback" id="pdfFallback">
-            <p>Your browser can't display PDFs inline.</p>
-            <p>Download the scans:</p>
-          </div>
-        </object>
-      </div>
-
       <!-- Letter text -->
       <div class="letter-section">
         <h3>Letter Text</h3>
@@ -657,6 +646,14 @@
           <span class="loading">Loading&hellip;</span>
         </div>
         <div class="download-row" id="textDownloads"></div>
+      </div>
+
+      <!-- Original scans -->
+      <div class="pdf-section" id="pdfSection">
+        <h3>Original Scans</h3>
+        <object class="pdf-frame" id="pdfFrame" type="application/pdf"></object>
+        <div class="pdf-pages" id="pdfPages"></div>
+        <div class="download-row"><a id="pdfDownload" href="#" download>&#11015; .pdf</a></div>
       </div>
     </div>
 
@@ -799,7 +796,8 @@
     const currentTimeEl   = document.getElementById('currentTime');
     const durationEl      = document.getElementById('duration');
     const pdfFrame        = document.getElementById('pdfFrame');
-    const pdfFallback     = document.getElementById('pdfFallback');
+    const pdfPages        = document.getElementById('pdfPages');
+    const pdfDownload     = document.getElementById('pdfDownload');
     const letterTextEl    = document.getElementById('letterText');
     const textDownloads   = document.getElementById('textDownloads');
 
@@ -894,10 +892,7 @@
       playBtn.textContent = '\u25B6';
 
       // PDF
-      pdfFrame.data = pdfSrc(ep.id);
-      // Reset fallback
-      pdfFallback.style.display = 'none';
-      pdfFrame.style.display = '';
+      showScans(ep.id);
 
       // Text
       letterTextEl.innerHTML = '<span class="loading">Loading\u2026</span>';
@@ -1069,50 +1064,61 @@
       return m + ':' + String(sec).padStart(2, '0');
     }
 
-    // ── PDF detection (iOS/Safari) ────────────────────────────
-    function showPdfFallback() {
-      pdfFrame.style.display = 'none';
-      pdfFallback.style.display = 'block';
+    // ── Original scans ────────────────────────────────────────
+    // Computers show the PDF in the browser's own viewer. Phones and tablets
+    // cannot do that inside a page, so there we draw each page with PDF.js.
+    const drawScans = !navigator.pdfViewerEnabled ||
+      /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPad
+
+    let scansObserver;
+
+    function showScans(id) {
+      if (scansObserver) scansObserver.disconnect();
+      pdfDownload.href = pdfSrc(id);
+      pdfPages.textContent = '';
+      pdfFrame.style.display = drawScans ? 'none' : '';
+      if (!drawScans) {
+        pdfFrame.data = pdfSrc(id);
+        return;
+      }
+
+      // Wait until the reader scrolls near the scans, to save phone data.
+      pdfPages.innerHTML = '<span class="loading">Loading\u2026</span>';
+      scansObserver = new IntersectionObserver(entries => {
+        if (!entries.some(e => e.isIntersecting)) return;
+        scansObserver.disconnect();
+        drawPdf(id).catch(err => {
+          console.error(err);
+          if (id === currentEpisodeId) pdfPages.textContent = 'Could not show the scans here. Use the link below to open them.';
+        });
+      }, { rootMargin: '600px' });
+      scansObserver.observe(pdfPages);
     }
 
-    // object error won't fire on iOS; check for native PDF support iframes
-    // For browsers that don't support PDF in <object>, show download link
-    (function() {
-      // If <object> can't embed PDF (e.g., mobile), show fallback
-      const ua = navigator.userAgent || '';
-      const isIOS = /iPhone|iPad|iPod/.test(ua);
-      const isiOSEmbeddedChrome = isIOS && /CriOS/.test(ua);
-      const isiOSEmbeddedSafari = isIOS && /Safari/.test(ua) && !/Chrome/.test(ua);
-
-      // Temporary iframe test to see if browser can show PDFs
-      const testFrame = document.createElement('iframe');
-      testFrame.style.position = 'absolute';
-      testFrame.style.left = '-9999px';
-      testFrame.style.height = '1px';
-      testFrame.src = pdfSrc('1942-05-07-agnes-to-all');
-      testFrame.onload = () => {
-        // If the iframe loads, PDF detection is working
-        document.body.appendChild(testFrame);
-        const hasPDFSupport = testFrame.height > 1; // this may not work perfectly
-        document.body.removeChild(testFrame);
-        // Hide fallback, show object
-        // (In practice, on mobile, object PDF doesn't work)
-      };
-      // Default to hiding fallback, show object
-      // Fallback only shown if object errors or on mobile
-    })();
-
-    // Show download link for PDF if in an iframe context
-    // (i.e., when viewer_src changes or via nav)
-    function ensurePdfSupport() {
-      // For players that don't support <object> PDF,
-      // we provide a direct download link as fallback.
-      const isMobile = /Android|iPhone|iPad/.test(navigator.userAgent);
-      if (isMobile) {
-        // On mobile, <object>` PDF embeds usually don't work;
-        // show a direct download link instead.
-        pdfFrame.style.display = 'none';
-        pdfFallback.style.display = 'block';
+    async function drawPdf(id) {
+      const pdfjs = await import('./vendor/pdfjs/pdf.min.mjs');
+      const base = new URL('vendor/pdfjs/', document.baseURI).href;
+      pdfjs.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
+      const task = pdfjs.getDocument({ url: pdfSrc(id), wasmUrl: base + 'wasm/' });
+      try {
+        const pdf = await task.promise;
+        for (let n = 1; n <= pdf.numPages; n++) {
+          const page = await pdf.getPage(n);
+          // Sharp enough to zoom into the handwriting, within phone memory limits
+          const viewport = page.getViewport({ scale: 1400 / page.getViewport({ scale: 1 }).width });
+          const canvas = document.createElement('canvas');
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          canvas.setAttribute('role', 'img');
+          canvas.setAttribute('aria-label', `Scan of page ${n} of ${pdf.numPages}`);
+          await page.render({ canvas, viewport }).promise;
+          if (id !== currentEpisodeId) return; // reader has moved to another letter
+          if (n === 1) pdfPages.textContent = '';
+          pdfPages.append(canvas);
+        }
+      } finally {
+        task.destroy();
       }
     }
 

@@ -9,6 +9,7 @@ AgnesReads/
 ├── index.html          # SPA entry point with episode configuration
 ├── images/
 │   └── agnes_beach.jpg # Fixed background image
+├── vendor/pdfjs/       # Draws the PDF scans on phones
 ├── src/
 │   ├── tts_letter.py   # Zero-shot voice synthesis script
 │   └── audio/          # Reference audio from memoir DVD

@@ -1,0 +1,88 @@
+# Run by hand from the Actions tab. Puts every open annotation issue into one
+# pull request. Merging it publishes the notes and closes their issues.
+#
+# To reject a note, close its issue, then run this again if the PR is already open.
+# Running again rebuilds the PR from scratch, so any edits made in it are lost.
+name: Annotation PR
+
+on: workflow_dispatch
+
+concurrency: annotation-pr
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: read
+
+jobs:
+  open-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          branch=annotations
+          tmp=$(mktemp -d)
+
+          # The worker uses the repo owner's token, so ignore issues from anyone else.
+          gh issue list --state open --label annotation --author "$OWNER" \
+            --limit 100 --json number,body > "$tmp/issues.json"
+
+          echo 'Merge to publish these notes. To reject one, close its issue and run the workflow again.' > "$tmp/pr.md"
+          echo >> "$tmp/pr.md"
+          count=0
+          for issue in $(jq -r 'sort_by(.number)[].number' "$tmp/issues.json"); do
+            # The issue text is only ever handled as data, never run as code.
+            if ! jq -r --argjson n "$issue" '.[] | select(.number == $n).body' "$tmp/issues.json" \
+              | tr -d '\r' | sed -n '/^```json$/,/^```$/p' | sed '1d;$d' \
+              | jq -e '{episode, highlight, note, name}
+                  | if all(.[]; type == "string" and length > 0)
+                      and (.episode | test("\\A[a-z0-9-]+\\z"))
+                    then . else error("Not a valid annotation") end' > "$tmp/note.json"
+            then
+              echo "::warning::Skipped issue $issue: not a valid annotation"
+              continue
+            fi
+            episode=$(jq -r .episode "$tmp/note.json")
+            if [ ! -f "season1/text/$episode.txt" ]; then
+              echo "::warning::Skipped issue $issue: no letter named $episode"
+              continue
+            fi
+
+            # One file per letter: a map from "issue-N" to the note.
+            file="season1/annotations/$episode.json"
+            mkdir -p season1/annotations
+            [ -f "$file" ] || echo '{}' > "$file"
+            jq --arg id "issue-$issue" --slurpfile note "$tmp/note.json" \
+              '.[$id] = ($note[0] | del(.episode))' "$file" > "$tmp/new.json"
+            cp "$tmp/new.json" "$file"
+            echo "- Closes #$issue ($episode)" >> "$tmp/pr.md"
+            count=$((count + 1))
+          done
+
+          pr=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
+
+          git add season1/annotations
+          if git diff --cached --quiet; then
+            echo '::notice::No new notes to publish.'
+            if [ -n "$pr" ]; then gh pr close "$pr" --comment 'No open notes left to publish.'; fi
+            exit 0
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git commit -m "Add $count reader annotation(s)"
+          git push --force origin "$branch"
+
+          title="Reader annotations ($count)"
+          if [ -n "$pr" ]; then
+            gh api -X PATCH "repos/$REPO/pulls/$pr" -f title="$title" -F body=@"$tmp/pr.md" --jq .html_url
+          else
+            gh pr create --base "$GITHUB_REF_NAME" --head "$branch" --title "$title" --body-file "$tmp/pr.md"
+          fi

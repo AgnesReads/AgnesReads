@@ -311,6 +311,10 @@
       cursor: help;
       position: relative;
     }
+    .annotation.provisional {
+      background: rgba(144, 164, 174, 0.25);
+      border-bottom: 2px dashed #78909c;
+    }
     .annotation:hover::after {
       content: attr(data-note);
       position: absolute;
@@ -322,7 +326,7 @@
       border-radius: 6px;
       font-size: 0.85rem;
       line-height: 1.4;
-      white-space: normal;
+      white-space: pre-line;
       max-width: 300px;
       z-index: 10;
       box-shadow: 0 2px 8px rgba(0,0,0,0.3);
@@ -400,6 +404,17 @@
       color: #999;
       text-align: right;
       margin-top: 0.25rem;
+    }
+    .annotation-notice {
+      font-size: 0.8rem;
+      color: #666;
+    }
+    #annotationError {
+      margin-bottom: 1rem;
+    }
+    .annotation-btn:disabled {
+      opacity: 0.6;
+      cursor: default;
     }
     .annotation-modal-actions {
       display: flex;
@@ -603,11 +618,11 @@
       <div class="annotation-modal-body">
         <form id="annotationForm">
           <div class="annotation-form-group">
-            <label for="annotationContext">Whatw</label>
+            <label for="annotationContext">What would you like to share about this passage?</label>
             <textarea 
               id="annotationContext" 
               name="context" 
-              placeholder="What do this highlight mean? (required)"
+              placeholder="A memory, an explanation, who someone was…"
               required
               maxlength="2000"
             ></textarea>
@@ -622,27 +637,22 @@
               id="annotationName" 
               name="name" 
               placeholder="Anonymous"
-              maxlength="99"
+              maxlength="80"
             >
           </div>
-          <!-- Staticman API fields -->
-          <div class="annotation-form-group" style="display: none;">
-            <label for="annotationSlug">slug</label>
-            <input type="text" id="annotationSlug" name="slug" readonly>
-          </div>
-          <div class="annotation-form-group" style="display: none;">
-            <label for="annotationPath">path</label>
-            <input type="text" id="annotationPath" name="path" readonly>
-          </div>
+          <div class="annotation-form-group" id="annotationCheck"></div>
+          <p class="annotation-notice">Your note and name will be publicly visible on GitHub while they are reviewed, even if they are not published here.</p>
+          <div class="annotation-result error" id="annotationError" style="display: none;"></div>
           <button type="button" class="annotation-btn annotation-btn-secondary" id="cancelAnnotation">
             Cancel
           </button>
-          <button type="submit" class="annotation-btn annotation-btn-primary">
+          <button type="submit" class="annotation-btn annotation-btn-primary" id="submitAnnotation">
             Submit
           </button>
         </form>
         <div id="annotationResult" style="display: none;">
-          <div class="annotation-result" id="annotationMessage"></div>
+          <div class="annotation-result success">Thank you! Your note is marked as provisional, and only you can see it here until it has been reviewed.</div>
+          <p><button type="button" class="annotation-btn annotation-btn-secondary" id="closeAnnotation">Close</button></p>
         </div>
       </div>
     </div>
@@ -704,6 +714,7 @@
     function audioSrc(id)    { return `season1/audio/${id}.mp3`; }
     function pdfSrc(id)      { return `season1/pdf/${id}.pdf`; }
     function textSrc(id)     { return `season1/text/${id}.txt`; }
+    function annotationSrc(id) { return `season1/annotations/${id}.json`; }
     function episodeId(num)  { return `letter-${String(num).padStart(3,'0')}`; }
 
     // ── State ─────────────────────────────────────────────────
@@ -832,14 +843,14 @@
 
     function loadLetterText(id) {
       const url = textSrc(id);
-      fetch(url)
-        .then(r => {
-          if (!r.ok) throw new Error(r.status);
-          return r.text();
-        })
-        .then(text => {
-          // Apply annotations if available
-          letterTextEl.innerHTML = applyAnnotations(text, id);
+      const letter = fetch(url).then(r => {
+        if (!r.ok) throw new Error(r.status);
+        return r.text();
+      });
+      Promise.all([letter, loadAnnotations(id)])
+        .then(([text, notes]) => {
+          if (id !== currentEpisodeId) return; // reader has moved to another letter
+          letterTextEl.innerHTML = applyAnnotations(text, notes);
           addTextDownloads(id);
         })
         .catch(() => {
@@ -849,46 +860,98 @@
     }
 
     // ── Annotations ─────────────────────────────────────────────
-    // Annotations are loaded from staticman.yml via Staticman comments
-    const annotations = {
-      '1942-05-07-agnes-to-all': {
-        "I had killed Robert's pet goat": 'This is the infamous goat incident'
+    // Published notes live in season1/annotations/, one file per letter:
+    //   { "issue-12": { highlight, note, name }, ... }
+    // Notes this reader has submitted are also kept in their own browser and
+    // shown as provisional until the same id appears in the published file.
+    const PROVISIONAL_KEY = 'agnesreads-provisional-notes';
+
+    // Returns { episodeId: { noteId: { highlight, note, name } } }
+    function readProvisional() {
+      try {
+        return JSON.parse(localStorage.getItem(PROVISIONAL_KEY)) || {};
+      } catch {
+        return {}; // storage is blocked or unreadable
       }
-    };
+    }
 
-    function applyAnnotations(text, episodeId) {
-      // Escape HTML first to prevent injection
-      let escaped = text
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+    function writeProvisional(all) {
+      try {
+        localStorage.setItem(PROVISIONAL_KEY, JSON.stringify(all));
+      } catch { /* storage is blocked or full; the note was still submitted */ }
+    }
 
-      // Get annotations for this episode
-      const epAnnotations = annotations[episodeId] || {};
+    function addProvisional(episodeId, noteId, note) {
+      const all = readProvisional();
+      all[episodeId] = { ...all[episodeId], [noteId]: note };
+      writeProvisional(all);
+    }
 
-      // Sort by length descending to avoid conflicts
-      const entries = Object.entries(epAnnotations);
-      entries.sort((a, b) => b[0].length - a[0].length);
+    async function loadAnnotations(episodeId) {
+      let published = {};
+      try {
+        // no-cache: check for a newer file, so published notes show up promptly
+        const res = await fetch(annotationSrc(episodeId), { cache: 'no-cache' });
+        if (res.ok) published = await res.json();
+      } catch { /* the letter is still readable without notes */ }
 
-      // Apply annotations by replacing text with wrapped version
-      for (const [original, note] of entries) {
-        const escapedOriginal = original
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;');
-
-        const escapedNote = note
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/"/g, '&quot;')
-          .replace(/>/g, '&gt;');
-
-        // Replace the text with annotation-wrapped version
-        escaped = escaped.replace(escapedOriginal, 
-          `<span class="annotation" data-note="${escapedNote}">${escapedOriginal}</span>`);
+      const all = readProvisional();
+      const mine = all[episodeId] || {};
+      const done = Object.keys(mine).filter(id => id in published);
+      if (done.length) {
+        done.forEach(id => delete mine[id]);
+        writeProvisional(all);
       }
 
-      return escaped;
+      return [
+        ...Object.values(published),
+        ...Object.values(mine).map(n => ({ ...n, provisional: true }))
+      ];
+    }
+
+    function applyAnnotations(text, notes) {
+      // Find each highlighted passage in the original text, ignoring
+      // differences in line breaks and spacing.
+      const ranges = [];
+      for (const { highlight, note, name, provisional } of notes) {
+        const pattern = highlight.trim().split(/\s+/)
+          .map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
+        const match = pattern && text.match(new RegExp(pattern));
+        if (!match) continue;
+        const credit = name && name !== 'Anonymous' ? ` \u2014 ${name}` : '';
+        const label = provisional ? '\n(Provisional: awaiting review)' : '';
+        ranges.push({
+          start: match.index,
+          end: match.index + match[0].length,
+          notes: [note + credit + label],
+          provisional: !!provisional
+        });
+      }
+      ranges.sort((a, b) => a.start - b.start);
+
+      // Overlapping passages become one highlight showing every note.
+      const merged = [];
+      for (const r of ranges) {
+        const last = merged[merged.length - 1];
+        if (last && r.start < last.end) {
+          last.end = Math.max(last.end, r.end);
+          last.notes.push(...r.notes);
+          last.provisional = last.provisional && r.provisional;
+        } else {
+          merged.push(r);
+        }
+      }
+
+      // Escape every piece, so notes can never add HTML to the page.
+      let html = '';
+      let pos = 0;
+      for (const r of merged) {
+        const note = escHtml(r.notes.join('\n\n')).replace(/"/g, '&quot;');
+        html += escHtml(text.slice(pos, r.start)) +
+          `<span class="annotation${r.provisional ? ' provisional' : ''}" data-note="${note}">${escHtml(text.slice(r.start, r.end))}</span>`;
+        pos = r.end;
+      }
+      return html + escHtml(text.slice(pos));
     }
 
     function addTextDownloads(id) {
@@ -1013,6 +1076,11 @@
 
     // ── Keyboard shortcuts ────────────────────────────────────
     document.addEventListener('keydown', e => {
+      // While the note form is open, only Escape does anything (closes it)
+      if (annotationModal.classList.contains('active')) {
+        if (e.key === 'Escape') hideAnnotationModal();
+        return;
+      }
       // Don't hijack when user is in an input/textarea
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
 
@@ -1059,272 +1127,126 @@
     };
 
     // ── Annotation submission ───────────────────────────────────
-    // Staticman endpoint for annotation submissions
-    // IMPORTANT: Replace with your own Staticman endpoint URL before deploying
-    const STATMAN_ENDPOINT = 'https://api.staticman.net/v3/entry/github/AgnesReads/AgnesReads/main/comments'
+    // Notes go to a small Cloudflare Worker (src/annotation-worker), which
+    // opens a GitHub issue for review. Both values below are public.
+    const ANNOTATION_URL = 'https://agnes-annotations.garyschulte.workers.dev';
+    const TURNSTILE_SITE_KEY = '0x4AAAAAAHAvc_E-Vsx-ncB0';
+    const MAX_HIGHLIGHT = 500; // the worker enforces the same limit
 
-    // Load comments posted by user (using API)
-    const API_URL = 'https://agness-web.readthedocs.io/'; // Must match staticman.yml in the repo (for API)
-    let userComments = []; // local cache of comments from pending API
-
-    let currentCommentPath = ''; // pathname for comment API
-    let currentCommentId = null; // comment ID (generated by API, hash of pathname)
-
-    // Function to get full path of comment, including /extensions/
-    function getCommentPath(pathname, extension) {
-      return pathname.replace(/\/$/, '') + '/extensions/' + extension + '/index.html';
-    }
-
-    // Submit annotation via API
     const annotationForm = document.getElementById('annotationForm');
     const annotationModal = document.getElementById('annotationModal');
     const annotationTextPreview = document.getElementById('annotationTextPreview');
     const annotationContext = document.getElementById('annotationContext');
     const annotationName = document.getElementById('annotationName');
     const annotationResult = document.getElementById('annotationResult');
-    const annotationMessage = document.getElementById('annotationMessage');
+    const annotationError = document.getElementById('annotationError');
+    const submitAnnotation = document.getElementById('submitAnnotation');
     const contextCharCount = document.getElementById('contextCharCount');
-    const cancelAnnotation = document.getElementById('cancelAnnotation');
 
-    // Get selected text
-    function getSelectedText() {
-      const selection = window.getSelection();
-      return selection.toString().trim();
+    let selectedTextToAnnotate = '';
+    let turnstileWidget = null;
+
+    // Show the "are you human" check, or get a fresh one if already shown.
+    function refreshCheck() {
+      if (!window.turnstile) return; // still loading; onTurnstileLoad will retry
+      if (turnstileWidget === null) {
+        turnstileWidget = turnstile.render('#annotationCheck', { sitekey: TURNSTILE_SITE_KEY });
+      } else {
+        turnstile.reset(turnstileWidget);
+      }
     }
 
-    // Check if text is selected within the letter area
-    function isTextInLetterArea(selectedText) {
-      const letterText = document.getElementById('letterText').textContent;
-      return letterText.includes(selectedText);
+    // Called by the Turnstile script once it has loaded.
+    function onTurnstileLoad() {
+      if (annotationModal.classList.contains('active')) refreshCheck();
     }
 
-    // Show modal for annotation submission
-    function showAnnotationModal() {
-      const selectedText = getSelectedText();
-      if (!selectedText || selectedText.length < 3) {
-        alert('Please select at least 3 characters to annotate.');
-        return;
-      }
-
-      // Check if selection is within the letter text
-      if (!isTextInLetterArea(selectedText)) {
-        alert('Please select text from the letter to annotate.');
-        return;
-      }
-
-      // Set up modal
-      annotationTextPreview.textContent = `"${selectedText.substring(0, 30)}${selectedText.length > 30 ? '...' : ''}"`;
-      annotationModal.classList.add('active');
-      annotationContext.value = '';
-      annotationName.value = '';
+    function showAnnotationModal(text) {
+      selectedTextToAnnotate = text;
+      annotationTextPreview.textContent = `\u201C${text.slice(0, 80)}${text.length > 80 ? '\u2026' : ''}\u201D`;
+      annotationForm.reset();
+      annotationForm.style.display = 'block';
       annotationResult.style.display = 'none';
-      annotationContext.focus();
-
-      // Update character counter
       updateCharCount();
+      showError(text.length > MAX_HIGHLIGHT ? 'That passage is too long. Please cancel and select a shorter one.' : '');
+      annotationModal.classList.add('active');
+      refreshCheck();
+      annotationContext.focus();
     }
 
-    // Hide modal
     function hideAnnotationModal() {
       annotationModal.classList.remove('active');
-      selectedTextToAnnotate = null;
     }
 
-    // Update character counter
+    function showError(message) {
+      annotationError.textContent = message;
+      annotationError.style.display = message ? 'block' : 'none';
+    }
+
     function updateCharCount() {
       const count = annotationContext.value.length;
       contextCharCount.textContent = count;
       contextCharCount.style.color = count > 1800 ? '#c62828' : '#999';
     }
 
-    // Handle form submission
-    annotationForm.addEventListener('submit', function(e) {
+    annotationForm.addEventListener('submit', async e => {
       e.preventDefault();
-
-      const selectedText = getSelectedText();
-      if (!selectedText) {
-        showResult('error', 'Please select text to annotate.');
+      const turnstileToken = turnstileWidget !== null && turnstile.getResponse(turnstileWidget);
+      if (!turnstileToken) {
+        showError('Please wait for the verification check to finish, then try again.');
         return;
       }
 
-      const contextValue = annotationContext.value.trim();
-      if (!contextValue) {
-        showResult('error', 'Please write a comment.');
-        return;
-      }
-
-      // Construct the comment data
-      const commentData = {
-        fields: {
-          slug: 'comment',
-          title: 'comment',
-          fileName: selectedText.substring(0, 30).replace(/[^a-z0-9]/g, '').toLowerCase(),
-          path: 'season1/',
-          episode: currentEpisodeId || '000',
-          selector: 'body',
-          date: new Date().toISOString(),
-          name: annotationName.value.trim() || 'anonymous',
-          email: '',
-          website: '',
-          text: contextValue,
-          highlights: selectedText
-        }
-      };
-
-      // Send to API
-      submitComment(commentData);
-    });
-
-    // Submit comment to API
-    function submitComment(commentData) {
-      const endpoint = STATMAN_ENDPOINT + '?config=AGNESREADS/AGNESREADS&redirect=false';
-
-      // Add the user's IP as a field (staticman can read this)
-      fetch('https://api.ipify.org?format=json')
-        .then(r => r.json())
-        .then(ipData => {
-          commentData.fields.ip = ipData.ip;
-
-          return fetch(endpoint, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(commentData)
-          });
-        })
-        .then(response => {
-          if (!response.ok) throw new Error('Form submission failed: ' + response.status);
-          return response.json();
-        })
-        .then(result => {
-          if (result.error) {
-            showResult('error', 'Something went wrong. Please make sure the Staticman endpoint is active and that the API credentials in your staticman.yml are correct.');
-          } else {
-            // Show success message with confirmation button
-            showResult('success', 'Thank you! Your comment will be published after review by the staticman site owner.', true);
-
-            // Reset the form
-            annotationForm.reset();
-            currentCommentId = null;
-          }
-        })
-        .catch(error => {
-          showResult('error', 'Something went wrong. Please make sure the Staticman endpoint is active and that the API credentials in your staticman.yml are correct.');
+      showError('');
+      submitAnnotation.disabled = true;
+      const episode = currentEpisodeId;
+      const highlight = selectedTextToAnnotate;
+      const note = annotationContext.value.trim();
+      const name = annotationName.value.trim() || 'Anonymous';
+      try {
+        const res = await fetch(ANNOTATION_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ episode, highlight, note, name, turnstileToken })
         });
-    }
-
-    // Show result message
-    function showResult(type, message, showButton) {
-      const resultContainer = document.getElementById('annotationResult');
-      const messageEl = document.getElementById('annotationMessage');
-
-      messageEl.textContent = message;
-      resultContainer.className = 'annotation-result ' + type;
-      resultContainer.style.display = 'block';
-
-      // Hide the form
-      annotationForm.style.display = 'none';
-
-      // If showButton is true, show "Edit" button for comment entry
-      if (showButton) {
-        showResultButton();
-      }
-    }
-
-    // Show "Edit" annotation
-    function showResultButton() {
-      const resultContainer = document.getElementById('annotationResult');
-      const editBtn = document.createElement('button');
-      editBtn.className = 'annotation-btn annotation-btn-secondary';
-      editBtn.textContent = 'Edit';
-      editBtn.addEventListener('click', hideResult_and_show_form);
-      resultContainer.querySelector('.annotation-result').after(editBtn);
-    }
-
-    // Hide result and show form
-    function hideResult_and_show_form() {
-      document.getElementById('annotationResult').style.display = 'none';
-      annotationForm.style.display = 'block';
-      currentCommentId = null;
-    }
-
-    // Cancel button handler
-    cancelAnnotation.addEventListener('click', function() {
-      hideAnnotationModal();
-    });
-
-    // Check if there's selected text when clicking in the letter area
-    document.getElementById('letterText').addEventListener('mouseup', function() {
-      setTimeout(function() {
-        const selectedText = getSelectedText();
-        if (selectedText && selectedText.length >= 3) {
-          // Show modal for annotation
-          showAnnotationModal(selectedText);
+        if (res.ok) {
+          const { id } = await res.json();
+          addProvisional(episode, id, { highlight, note, name });
+          loadLetterText(episode);
+          annotationForm.style.display = 'none';
+          annotationResult.style.display = 'block';
+        } else {
+          const { error } = await res.json();
+          showError(error);
+          refreshCheck(); // each check only works once
         }
-      }, 10); // Small delay to ensure selection is registered
+      } catch {
+        showError('Could not send your note. Please check your connection and try again.');
+        refreshCheck();
+      } finally {
+        submitAnnotation.disabled = false;
+      }
     });
 
-    // Update character counter
+    document.getElementById('cancelAnnotation').addEventListener('click', hideAnnotationModal);
+    document.getElementById('closeAnnotation').addEventListener('click', hideAnnotationModal);
     annotationContext.addEventListener('input', updateCharCount);
 
-    // ── Annotation state ─────────────────────────────────────────
-    let selectedTextToAnnotate = null;
-
-    // Show modal for annotation submission
-    function showAnnotationModal(textToAnnotate) {
-      selectedTextToAnnotate = textToAnnotate;
-      annotationTextPreview.textContent = `"${textToAnnotate.substring(0, 30)}${textToAnnotate.length > 30 ? '...' : ''}"`;
-      annotationModal.classList.add('active');
-      annotationContext.value = '';
-      annotationName.value = '';
-      annotationResult.style.display = 'none';
-      annotationContext.focus();
-
-      // Update character counter
-      updateCharCount();
-    }
-
-    // Handle form submission
-    annotationForm.addEventListener('submit', function(e) {
-      e.preventDefault();
-
-      if (!selectedTextToAnnotate) {
-        showResult('error', 'Please select text to annotate.');
-        return;
-      }
-
-      const contextValue = annotationContext.value.trim();
-      if (!contextValue) {
-        showResult('error', 'Please write a comment.');
-        return;
-      }
-
-      // Construct the comment data
-      const commentData = {
-        fields: {
-          slug: 'comment',
-          title: 'comment',
-          fileName: selectedTextToAnnotate.substring(0, 30).replace(/[^a-z0-9]/g, '').toLowerCase(),
-          path: 'season1/',
-          episode: currentEpisodeId || '000',
-          selector: 'body',
-          date: new Date().toISOString(),
-          name: annotationName.value.trim() || 'anonymous',
-          email: '',
-          website: '',
-          text: contextValue,
-          highlights: selectedTextToAnnotate
+    // Selecting part of the letter opens the form.
+    letterTextEl.addEventListener('mouseup', () => {
+      setTimeout(() => {
+        const text = window.getSelection().toString().trim();
+        const squash = t => t.replace(/\s+/g, ' ');
+        if (text.length >= 3 && squash(letterTextEl.textContent).includes(squash(text))) {
+          showAnnotationModal(text);
         }
-      };
-
-      // Send to API
-      submitComment(commentData);
+      }, 10); // Small delay to ensure selection is registered
     });
 
     // ── Init ───────────────────────────────────────────────────
     init();
   </script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>
 
 </body>
 </html>

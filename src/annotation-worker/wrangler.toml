@@ -1,0 +1,14 @@
+# Cloudflare settings. Nothing here is secret.
+name = "agnes-annotations"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+SITE_URL = "https://garyschulte.github.io/AgnesReads"
+GITHUB_REPO = "garyschulte/AgnesReads"
+
+# At most 5 submissions per minute from one IP address.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }

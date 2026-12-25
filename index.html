@@ -278,29 +278,7 @@
       color: #666;
     }
 
-    /* ── Letter text section ───────────────────────── */
-    .letter-section {
-      margin: 1.5rem 0;
-    }
-    .letter-section h3 {
-      font-size: 1.05rem;
-      margin: 0 0 0.5rem;
-    }
-    .letter-text {
-      white-space: pre-wrap;
-      font-size: 1.02rem;
-      line-height: 1.8;
-      background: rgba(253, 253, 251, 0.50);
-      padding: 1.5rem;
-      border: 1px solid rgba(238, 238, 238, 0.50);
-      border-radius: 8px;
-      max-height: 600px;
-      overflow-y: auto;
-    }
-    .letter-text .loading {
-      color: #999;
-      font-style: italic;
-    }
+    /* ── Annotation tooltip ─────────────────────────── */
     .annotation {
       background: rgba(255, 235, 59, 0.30);
       border-bottom: 2px solid #ff6b6b;
@@ -322,6 +300,131 @@
       max-width: 300px;
       z-index: 10;
       box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+
+    /* ── Annotation submission modal ───────────────── */
+    .annotation-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .annotation-modal.active {
+      display: flex;
+    }
+    .annotation-modal-content {
+      background: #fdfdfb;
+      border-radius: 12px;
+      max-width: 500px;
+      width: 100%;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.3);
+      overflow: hidden;
+    }
+    .annotation-modal-header {
+      background: #f4f1ec;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid #ddd;
+    }
+    .annotation-modal-header h3 {
+      margin: 0;
+      font-size: 1.1rem;
+      color: #333;
+    }
+    .annotation-modal-header p {
+      margin: 0.25rem 0 0;
+      font-size: 0.85rem;
+      color: #666;
+    }
+    .annotation-modal-body {
+      padding: 1.25rem;
+    }
+    .annotation-form-group {
+      margin-bottom: 1rem;
+    }
+    .annotation-form-group label {
+      display: block;
+      font-size: 0.9rem;
+      color: #555;
+      margin-bottom: 0.25rem;
+    }
+    .annotation-form-group input,
+    .annotation-form-group textarea {
+      width: 100%;
+      padding: 0.5rem;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 0.95rem;
+    }
+    .annotation-form-group textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+    .annotation-form-group input:focus,
+    .annotation-form-group textarea:focus {
+      outline: none;
+      border-color: #333;
+    }
+    .annotation-char-count {
+      font-size: 0.75rem;
+      color: #999;
+      text-align: right;
+      margin-top: 0.25rem;
+    }
+    .annotation-modal-actions {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: flex-end;
+      padding: 0 1.25rem 1.25rem;
+    }
+    .annotation-btn {
+      padding: 0.5rem 1rem;
+      border: none;
+      border-radius: 6px;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .annotation-btn-primary {
+      background: #333;
+      color: #fff;
+    }
+    .annotation-btn-primary:hover {
+      background: #555;
+    }
+    .annotation-btn-secondary {
+      background: #f4f1ec;
+      color: #333;
+      border: 1px solid #ddd;
+    }
+    .annotation-btn-secondary:hover {
+      background: #e8e4df;
+    }
+    .annotation-result {
+      padding: 1rem;
+      border-radius: 8px;
+      text-align: center;
+      font-size: 0.9rem;
+    }
+    .annotation-result.success {
+      background: rgba(76, 175, 80, 0.15);
+      color: #2e7d32;
+      border: 1px solid rgba(76, 175, 80, 0.3);
+    }
+    .annotation-result.pending {
+      background: rgba(255, 193, 7, 0.15);
+      color: #f57c00;
+      border: 1px solid rgba(255, 193, 7, 0.3);
+    }
+    .annotation-result.error {
+      background: rgba(244, 67, 54, 0.15);
+      color: #c62828;
+      border: 1px solid rgba(244, 67, 54, 0.3);
     }
     .text-actions {
       margin-top: 0.5rem;
@@ -462,6 +565,61 @@
       </div>
     </div>
 
+  </div>
+
+  <!-- ═══ ANNOTATION SUBMISSION MODAL ═══ -->
+  <div class="annotation-modal" id="annotationModal">
+    <div class="annotation-modal-content">
+      <div class="annotation-modal-header">
+        <h3>Submit Annotation</h3>
+        <p id="annotationTextPreview"></p>
+      </div>
+      <div class="annotation-modal-body">
+        <form id="annotationForm">
+          <div class="annotation-form-group">
+            <label for="annotationContext">Whatw</label>
+            <textarea 
+              id="annotationContext" 
+              name="context" 
+              placeholder="What do this highlight mean? (required)"
+              required
+              maxlength="2000"
+            ></textarea>
+            <div class="annotation-char-count">
+              <span id="contextCharCount">0</span> / 2000
+            </div>
+          </div>
+          <div class="annotation-form-group">
+            <label for="annotationName">Your name (optional)</label>
+            <input 
+              type="text" 
+              id="annotationName" 
+              name="name" 
+              placeholder="Anonymous"
+              maxlength="99"
+            >
+          </div>
+          <!-- Staticman API fields -->
+          <div class="annotation-form-group" style="display: none;">
+            <label for="annotationSlug">slug</label>
+            <input type="text" id="annotationSlug" name="slug" readonly>
+          </div>
+          <div class="annotation-form-group" style="display: none;">
+            <label for="annotationPath">path</label>
+            <input type="text" id="annotationPath" name="path" readonly>
+          </div>
+          <button type="button" class="annotation-btn annotation-btn-secondary" id="cancelAnnotation">
+            Cancel
+          </button>
+          <button type="submit" class="annotation-btn annotation-btn-primary">
+            Submit
+          </button>
+        </form>
+        <div id="annotationResult" style="display: none;">
+          <div class="annotation-result" id="annotationMessage"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <footer>
@@ -871,6 +1029,215 @@
           `width=${targetW},height=${targetH},resizable=yes,scrollbars=yes`);
       });
     };
+
+    // ── Annotation submission ───────────────────────────────────
+    // Staticman endpoint for annotation submissions
+    // IMPORTANT: Replace with your own Staticman endpoint URL before deploying
+    const STATMAN_ENDPOINT = 'https://api.staticman.net/v3/entry/github/AgnesReads/AgnesReads/main/comments'
+
+    // Load comments posted by user (using API)
+    const API_URL = 'https://agness-web.readthedocs.io/'; // Must match staticman.yml in the repo (for API)
+    let userComments = []; // local cache of comments from pending API
+
+    let currentCommentPath = ''; // pathname for comment API
+    let currentCommentId = null; // comment ID (generated by API, hash of pathname)
+
+    // Function to get full path of comment, including /extensions/
+    function getCommentPath(pathname, extension) {
+      return pathname.replace(/\/$/, '') + '/extensions/' + extension + '/index.html';
+    }
+
+    // Submit annotation via API
+    const annotationForm = document.getElementById('annotationForm');
+    const annotationModal = document.getElementById('annotationModal');
+    const annotationTextPreview = document.getElementById('annotationTextPreview');
+    const annotationContext = document.getElementById('annotationContext');
+    const annotationName = document.getElementById('annotationName');
+    const annotationResult = document.getElementById('annotationResult');
+    const annotationMessage = document.getElementById('annotationMessage');
+    const contextCharCount = document.getElementById('contextCharCount');
+    const cancelAnnotation = document.getElementById('cancelAnnotation');
+
+    // Get selected text
+    function getSelectedText() {
+      const selection = window.getSelection();
+      return selection.toString().trim();
+    }
+
+    // Check if text is selected within the letter area
+    function isTextInLetterArea(selectedText) {
+      const letterText = document.getElementById('letterText').textContent;
+      return letterText.includes(selectedText);
+    }
+
+    // Show modal for annotation submission
+    function showAnnotationModal() {
+      const selectedText = getSelectedText();
+      if (!selectedText || selectedText.length < 3) {
+        alert('Please select at least 3 characters to annotate.');
+        return;
+      }
+
+      // Check if selection is within the letter text
+      if (!isTextInLetterArea(selectedText)) {
+        alert('Please select text from the letter to annotate.');
+        return;
+      }
+
+      // Set up modal
+      annotationTextPreview.textContent = `"${selectedText.substring(0, 30)}${selectedText.length > 30 ? '...' : ''}"`;
+      annotationModal.classList.add('active');
+      annotationContext.value = '';
+      annotationName.value = '';
+      annotationResult.style.display = 'none';
+      annotationContext.focus();
+
+      // Update character counter
+      updateCharCount();
+    }
+
+    // Hide modal
+    function hideAnnotationModal() {
+      annotationModal.classList.remove('active');
+    }
+
+    // Update character counter
+    function updateCharCount() {
+      const count = annotationContext.value.length;
+      contextCharCount.textContent = count;
+      contextCharCount.style.color = count > 1800 ? '#c62828' : '#999';
+    }
+
+    // Handle form submission
+    annotationForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+
+      const selectedText = getSelectedText();
+      if (!selectedText) {
+        showResult('error', 'Please select text to annotate.');
+        return;
+      }
+
+      const contextValue = annotationContext.value.trim();
+      if (!contextValue) {
+        showResult('error', 'Please write a comment.');
+        return;
+      }
+
+      // Construct the comment data
+      const commentData = {
+        fields: {
+          slug: 'comment',
+          title: 'comment',
+          fileName: selectedText.substring(0, 30).replace(/[^a-z0-9]/g, '').toLowerCase(),
+          path: 'season1/',
+          episode: currentEpisodeId || '000',
+          selector: 'body',
+          date: new Date().toISOString(),
+          name: annotationName.value.trim() || 'anonymous',
+          email: '',
+          website: '',
+          text: contextValue,
+          highlights: selectedText
+        }
+      };
+
+      // Send to API
+      submitComment(commentData);
+    });
+
+    // Submit comment to API
+    function submitComment(commentData) {
+      const endpoint = STATMAN_ENDPOINT + '?config=AGNESREADS/AGNESREADS&redirect=false';
+
+      // Add the user's IP as a field (staticman can read this)
+      fetch('https://api.ipify.org?format=json')
+        .then(r => r.json())
+        .then(ipData => {
+          commentData.fields.ip = ipData.ip;
+
+          return fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(commentData)
+          });
+        })
+        .then(response => {
+          if (!response.ok) throw new Error('Form submission failed: ' + response.status);
+          return response.json();
+        })
+        .then(result => {
+          if (result.error) {
+            showResult('error', 'Something went wrong. Please make sure the Staticman endpoint is active and that the API credentials in your staticman.yml are correct.');
+          } else {
+            // Show success message with confirmation button
+            showResult('success', 'Thank you! Your comment will be published after review by the staticman site owner.', true);
+
+            // Reset the form
+            annotationForm.reset();
+            currentCommentId = null;
+          }
+        })
+        .catch(error => {
+          showResult('error', 'Something went wrong. Please make sure the Staticman endpoint is active and that the API credentials in your staticman.yml are correct.');
+        });
+    }
+
+    // Show result message
+    function showResult(type, message, showButton) {
+      const resultContainer = document.getElementById('annotationResult');
+      const messageEl = document.getElementById('annotationMessage');
+
+      messageEl.textContent = message;
+      resultContainer.className = 'annotation-result ' + type;
+      resultContainer.style.display = 'block';
+
+      // Hide the form
+      annotationForm.style.display = 'none';
+
+      // If showButton is true, show "Edit" button for comment entry
+      if (showButton) {
+        showResultButton();
+      }
+    }
+
+    // Show "Edit" annotation
+    function showResultButton() {
+      const resultContainer = document.getElementById('annotationResult');
+      const editBtn = document.createElement('button');
+      editBtn.className = 'annotation-btn annotation-btn-secondary';
+      editBtn.textContent = 'Edit';
+      editBtn.addEventListener('click', hideResult_and_show_form);
+      resultContainer.querySelector('.annotation-result').after(editBtn);
+    }
+
+    // Hide result and show form
+    function hideResult_and_show_form() {
+      document.getElementById('annotationResult').style.display = 'none';
+      annotationForm.style.display = 'block';
+      currentCommentId = null;
+    }
+
+    // Cancel button handler
+    cancelAnnotation.addEventListener('click', function() {
+      hideAnnotationModal();
+    });
+
+    // Check if there's selected text when clicking in the letter area
+    document.getElementById('letterText').addEventListener('mouseup', function() {
+      setTimeout(function() {
+        const selectedText = getSelectedText();
+        if (selectedText && selectedText.length >= 3) {
+          // Show modal for annotation
+          showAnnotationModal();
+        }
+      }, 10); // Small delay to ensure selection is registered
+    });
+
+    // Update character counter
+    annotationContext.addEventListener('input', updateCharCount);
 
     // ── Init ───────────────────────────────────────────────────
     init();

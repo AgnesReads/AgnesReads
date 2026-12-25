@@ -3,26 +3,18 @@
 moderation: true
 comments:
   enabled: true
-  pathway: /season1
-  collections:
-    annotations:
-      folder: /data/annotations
-      filename: "{fields.slug}.yml"
-      format: yml
-      template: |
-        # Annotations for {fields.slug}
-        # Submitted via Staticman on {fields.date}
-        context: "{fields.context}"
-        highlights:
-          {fields.highlights}
-  slug:
-    cleansify: true
-    caption:
-      from: "title"
+  path: /annotations
+  format: yml
+  template: |
+    # Annotations for {fields.episode}
+    # Submitted via Staticman on {fields.date}
+    context: "{fields.context}"
+    highlights:
+      {fields.highlights}
   fields:
-    slug:
+    episode:
       type: string
-      label: "Episode slug"
+      label: "Episode"
       validation:
         - required: true
     context:
@@ -33,14 +25,14 @@ comments:
         - maxLength: 2000
     highlights:
       type: string
-      label: "Highlighted text (120 characters max)"
+      label: "Highlighted text"
       validation:
         - required: true
         - maxLength: 120
 
   collections_root: /_data
   allowed_fields:
-    - slug
+    - episode
     - context
     - highlights
   shortcode_prefix: "staticman"

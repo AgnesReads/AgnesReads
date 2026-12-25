@@ -309,27 +309,80 @@
       background: rgba(255, 235, 59, 0.30);
       border-bottom: 2px solid #ff6b6b;
       cursor: help;
-      position: relative;
     }
     .annotation.provisional {
       background: rgba(144, 164, 174, 0.25);
       border-bottom: 2px dashed #78909c;
     }
-    .annotation:hover::after {
-      content: attr(data-note);
-      position: absolute;
-      bottom: 100%;
-      left: 0;
+    /* One shared pop-up: beside the text for a mouse, a bottom panel for touch */
+    .note-popup {
+      display: none;
+      position: fixed;
+      z-index: 800;
+      width: max-content;
+      max-width: min(360px, calc(100vw - 2rem));
+      max-height: 45vh;
+      overflow-y: auto;
       background: #333;
       color: #fff;
-      padding: 0.5rem 0.75rem;
-      border-radius: 6px;
-      font-size: 0.85rem;
-      line-height: 1.4;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.35);
+    }
+    .note-popup.active {
+      display: block;
+    }
+    .note-popup-text {
       white-space: pre-line;
-      max-width: 300px;
-      z-index: 10;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      overflow-wrap: anywhere;
+    }
+    .note-popup-close {
+      display: none;
+    }
+    .note-popup.panel {
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: auto;
+      max-width: none;
+      padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+      border-radius: 16px 16px 0 0;
+      font-size: 1.05rem;
+    }
+    .note-popup.panel .note-popup-close {
+      display: block;
+      margin: 1rem 0 0 auto;
+      padding: 0.5rem 1.25rem;
+      border: 1px solid #888;
+      border-radius: 6px;
+      background: none;
+      color: #fff;
+      font: inherit;
+    }
+
+    /* ── Add a note button (touch screens) ─────────── */
+    .add-note-btn {
+      display: none;
+      position: fixed;
+      bottom: calc(1.25rem + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 900;
+      padding: 0.85rem 1.75rem;
+      border: none;
+      border-radius: 999px;
+      background: #333;
+      color: #fff;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 1.05rem;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .add-note-btn.active {
+      display: block;
     }
 
     /* ── Annotation submission modal ───────────────── */
@@ -351,8 +404,9 @@
       border-radius: 12px;
       max-width: 500px;
       width: 100%;
+      max-height: 100%;
       box-shadow: 0 4px 24px rgba(0,0,0,0.3);
-      overflow: hidden;
+      overflow-y: auto; /* small screens */
     }
     .annotation-modal-header {
       background: #f4f1ec;
@@ -388,7 +442,7 @@
       border: 1px solid #ccc;
       border-radius: 6px;
       font-family: Georgia, 'Times New Roman', serif;
-      font-size: 0.95rem;
+      font-size: 16px; /* smaller makes iPhones zoom in */
     }
     .annotation-form-group textarea {
       resize: vertical;
@@ -608,6 +662,15 @@
 
   </div>
 
+  <!-- Shows the note for a highlighted passage -->
+  <div class="note-popup" id="notePopup">
+    <div class="note-popup-text" id="notePopupText"></div>
+    <button type="button" class="note-popup-close" id="notePopupClose">Close</button>
+  </div>
+
+  <!-- Shown when letter text is selected on a touch screen -->
+  <button type="button" class="add-note-btn" id="addNoteBtn">Add a note</button>
+
   <!-- ═══ ANNOTATION SUBMISSION MODAL ═══ -->
   <div class="annotation-modal" id="annotationModal">
     <div class="annotation-modal-content">
@@ -795,6 +858,7 @@
     }
 
     function showList() {
+      hideNote();
       pauseAudio();
       viewReader.classList.remove('active');
       viewList.style.display = 'block';
@@ -805,6 +869,7 @@
       const ep = EPISODES[idx];
       if (!ep) { showList(); return; }
 
+      hideNote();
       currentIdx = idx;
       currentEpisodeId = ep.id;
       viewList.style.display = 'none';
@@ -1141,6 +1206,7 @@
     const annotationResult = document.getElementById('annotationResult');
     const annotationError = document.getElementById('annotationError');
     const submitAnnotation = document.getElementById('submitAnnotation');
+    const addNoteBtn = document.getElementById('addNoteBtn');
     const contextCharCount = document.getElementById('contextCharCount');
 
     let selectedTextToAnnotate = '';
@@ -1232,15 +1298,112 @@
     document.getElementById('closeAnnotation').addEventListener('click', hideAnnotationModal);
     annotationContext.addEventListener('input', updateCharCount);
 
-    // Selecting part of the letter opens the form.
+    // ── Reading notes ───────────────────────────────────────────
+    const notePopup = document.getElementById('notePopup');
+    const notePopupText = document.getElementById('notePopupText');
+    let hideNoteTimer;
+
+    function hideNote() {
+      clearTimeout(hideNoteTimer);
+      notePopup.classList.remove('active');
+    }
+
+    // A short delay lets the mouse move onto the pop-up to scroll a long note.
+    function hideNoteSoon() {
+      clearTimeout(hideNoteTimer);
+      hideNoteTimer = setTimeout(hideNote, 200);
+    }
+
+    function openNote(annotation, asPanel) {
+      clearTimeout(hideNoteTimer);
+      notePopupText.textContent = annotation.dataset.note;
+      notePopup.classList.toggle('panel', asPanel);
+      notePopup.style.left = notePopup.style.top = '';
+      notePopup.classList.add('active');
+      notePopup.scrollTop = 0;
+    }
+
+    // Place the pop-up above the line under the mouse, or below if no room.
+    function placeNote(annotation, mouseY) {
+      const margin = 8;
+      const lines = [...annotation.getClientRects()]; // one per wrapped line
+      const line = lines.find(r => mouseY >= r.top && mouseY <= r.bottom) || lines[0];
+      const box = notePopup.getBoundingClientRect();
+      const maxLeft = document.documentElement.clientWidth - box.width - margin;
+      const above = line.top - box.height - margin;
+      notePopup.style.left = Math.max(margin, Math.min(line.left, maxLeft)) + 'px';
+      notePopup.style.top = (above >= margin ? above : line.bottom + margin) + 'px';
+    }
+
+    letterTextEl.addEventListener('pointerover', e => {
+      const annotation = e.target.closest('.annotation');
+      if (!annotation || e.pointerType !== 'mouse' || e.buttons) return;
+      openNote(annotation, false);
+      placeNote(annotation, e.clientY);
+    });
+    letterTextEl.addEventListener('pointerout', e => {
+      if (e.pointerType === 'mouse' && e.target.closest('.annotation')) hideNoteSoon();
+    });
+    notePopup.addEventListener('pointerenter', () => clearTimeout(hideNoteTimer));
+    notePopup.addEventListener('pointerleave', e => {
+      if (e.pointerType === 'mouse') hideNoteSoon();
+    });
+
+    letterTextEl.addEventListener('click', e => {
+      const annotation = e.target.closest('.annotation');
+      if (annotation && usingTouch) openNote(annotation, true);
+    });
+    document.getElementById('notePopupClose').addEventListener('click', hideNote);
+
+    // Pressing anywhere else closes it, and so does scrolling with a mouse.
+    document.addEventListener('pointerdown', e => {
+      if (!notePopup.contains(e.target)) hideNote();
+    }, true);
+    document.addEventListener('scroll', e => {
+      if (!notePopup.classList.contains('panel') && e.target !== notePopup) hideNote();
+    }, true);
+
+    // ── Selecting text to add a note ────────────────────────────
+    // The selected text, if it is a usable passage from the letter.
+    function selectedLetterText() {
+      const text = window.getSelection().toString().trim();
+      const squash = t => t.replace(/\s+/g, ' ');
+      return text.length >= 3 && squash(letterTextEl.textContent).includes(squash(text)) ? text : '';
+    }
+
+    let usingTouch = false;
+    document.addEventListener('pointerdown', e => {
+      usingTouch = e.pointerType !== 'mouse';
+    }, true);
+
+    // Mouse: finishing a selection opens the form.
     letterTextEl.addEventListener('mouseup', () => {
+      if (usingTouch) return;
       setTimeout(() => {
-        const text = window.getSelection().toString().trim();
-        const squash = t => t.replace(/\s+/g, ' ');
-        if (text.length >= 3 && squash(letterTextEl.textContent).includes(squash(text))) {
-          showAnnotationModal(text);
-        }
+        const text = selectedLetterText();
+        if (text) showAnnotationModal(text);
       }, 10); // Small delay to ensure selection is registered
+    });
+
+    // Touch: phones send no mouseup for a long-press selection, and readers
+    // often adjust it afterwards, so offer a button while text is selected.
+    let touchSelection = '';
+    let selectionTimer;
+    document.addEventListener('selectionchange', () => {
+      clearTimeout(selectionTimer);
+      // The delay also lets a tap on the button land before it is hidden,
+      // because some browsers clear the selection first.
+      selectionTimer = setTimeout(() => {
+        touchSelection = usingTouch && !annotationModal.classList.contains('active') ? selectedLetterText() : '';
+        addNoteBtn.classList.toggle('active', !!touchSelection);
+      }, 250);
+    });
+
+    addNoteBtn.addEventListener('click', () => {
+      const text = touchSelection;
+      addNoteBtn.classList.remove('active');
+      window.getSelection().removeAllRanges(); // closes the phone's own toolbar
+      if (text) showAnnotationModal(text);
     });
 
     // ── Init ───────────────────────────────────────────────────

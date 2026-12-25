@@ -224,3 +224,5 @@ __marimo__/
 
 # Cloudflare wrangler local state
 .wrangler/
+
+.DS_Store

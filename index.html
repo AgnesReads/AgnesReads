@@ -278,6 +278,32 @@
       color: #666;
     }
 
+    /* ── Letter text section ───────────────────────── */
+    .letter-section {
+      margin: 1.5rem 0;
+    }
+    .letter-section h3 {
+      font-size: 1.05rem;
+      margin: 0 0 0.5rem;
+    }
+    .letter-text {
+      white-space: pre-wrap;
+      font-size: 1.02rem;
+      line-height: 1.8;
+      background: rgba(253, 253, 251, 0.50);
+      padding: 1.5rem;
+      border: 1px solid rgba(238, 238, 238, 0.50);
+      border-radius: 8px;
+      max-height: 600px;
+      overflow-y: auto;
+      font-family: 'Courier New', Courier, monospace;
+    }
+    .letter-text .loading {
+      color: #999;
+      font-style: italic;
+      font-family: Georgia, 'Times New Roman', serif;
+    }
+
     /* ── Annotation tooltip ─────────────────────────── */
     .annotation {
       background: rgba(255, 235, 59, 0.30);
@@ -1099,6 +1125,7 @@
     // Hide modal
     function hideAnnotationModal() {
       annotationModal.classList.remove('active');
+      selectedTextToAnnotate = null;
     }
 
     // Update character counter
@@ -1231,7 +1258,7 @@
         const selectedText = getSelectedText();
         if (selectedText && selectedText.length >= 3) {
           // Show modal for annotation
-          showAnnotationModal();
+          showAnnotationModal(selectedText);
         }
       }, 10); // Small delay to ensure selection is registered
     });
@@ -1239,9 +1266,59 @@
     // Update character counter
     annotationContext.addEventListener('input', updateCharCount);
 
-    // ── Init ───────────────────────────────────────────────────
-    init();
-  </script>
+    // ── Annotation state ─────────────────────────────────────────
+    let selectedTextToAnnotate = null;
+
+    // Show modal for annotation submission
+    function showAnnotationModal(textToAnnotate) {
+      selectedTextToAnnotate = textToAnnotate;
+      annotationTextPreview.textContent = `"${textToAnnotate.substring(0, 30)}${textToAnnotate.length > 30 ? '...' : ''}"`;
+      annotationModal.classList.add('active');
+      annotationContext.value = '';
+      annotationName.value = '';
+      annotationResult.style.display = 'none';
+      annotationContext.focus();
+
+      // Update character counter
+      updateCharCount();
+    }
+
+    // Handle form submission
+    annotationForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+
+      if (!selectedTextToAnnotate) {
+        showResult('error', 'Please select text to annotate.');
+        return;
+      }
+
+      const contextValue = annotationContext.value.trim();
+      if (!contextValue) {
+        showResult('error', 'Please write a comment.');
+        return;
+      }
+
+      // Construct the comment data
+      const commentData = {
+        fields: {
+          slug: 'comment',
+          title: 'comment',
+          fileName: selectedTextToAnnotate.substring(0, 30).replace(/[^a-z0-9]/g, '').toLowerCase(),
+          path: 'season1/',
+          episode: currentEpisodeId || '000',
+          selector: 'body',
+          date: new Date().toISOString(),
+          name: annotationName.value.trim() || 'anonymous',
+          email: '',
+          website: '',
+          text: contextValue,
+          highlights: selectedTextToAnnotate
+        }
+      };
+
+      // Send to API
+      submitComment(commentData);
+    });
 
 </body>
 </html>

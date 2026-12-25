@@ -708,6 +708,7 @@
 
     // ── State ─────────────────────────────────────────────────
     let currentIdx = -1;
+    let currentEpisodeId = null;
 
     // ── DOM refs ──────────────────────────────────────────────
     const viewList   = document.getElementById('view-list');
@@ -794,6 +795,7 @@
       if (!ep) { showList(); return; }
 
       currentIdx = idx;
+      currentEpisodeId = ep.id;
       viewList.style.display = 'none';
       viewReader.classList.add('active');
 

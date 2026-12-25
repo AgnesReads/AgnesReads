@@ -1,5 +1,5 @@
 // Annotation worker: turns a reader's note into a GitHub issue.
-// The owner runs .github/workflows/annotation-pr.yml by hand to put open issues into a pull request.
+// .github/workflows/annotation-pr.yml then opens a pull request for it.
 //
 // The page POSTs JSON: { episode, highlight, note, name, turnstileToken }
 // This worker never publishes anything. It only opens an issue.
@@ -124,8 +124,7 @@ async function createIssue(annotation, env) {
   // @mentions, links or images. JSON escapes line breaks, so a note cannot
   // close the block early.
   const body = [
-    'A reader submitted this note. Close this issue to reject it, or press **Run workflow** on',
-    `[this page](https://github.com/${env.GITHUB_REPO}/actions/workflows/annotation-pr.yml) to put every open note into one pull request.`,
+    'A reader submitted this note. A pull request for it will open shortly.',
     '',
     '```json',
     JSON.stringify(annotation, null, 2),

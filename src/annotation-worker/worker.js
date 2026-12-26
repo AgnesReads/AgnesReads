@@ -1,7 +1,9 @@
 // Annotation worker: turns a reader's note into a GitHub issue.
 // .github/workflows/annotation-pr.yml then opens a pull request for it.
 //
-// The page POSTs JSON: { episode, highlight, note, name, turnstileToken }
+// The page POSTs JSON:
+//   { season, episode, highlight, note, name, turnstileToken }
+// The letter's text must be at SITE_URL/season{season}/text/{episode}.txt
 // This worker never publishes anything. It only opens an issue.
 //
 // Settings (wrangler.toml):  SITE_URL, GITHUB_REPO, RATE_LIMITER
@@ -81,14 +83,18 @@ async function readInput(request) {
 
   const text = (key) => (typeof body?.[key] === 'string' ? body[key].trim() : '');
   const annotation = {
+    season: body?.season ?? 1, // pages cached from before season 2 send none
     episode: text('episode'),
     highlight: text('highlight'),
     note: text('note'),
     name: text('name') || 'Anonymous',
   };
 
-  // Episode becomes part of a URL below, so only allow plain file names.
-  if (!/^[a-z0-9-]{1,100}$/.test(annotation.episode)) return { error: 'Unknown letter.' };
+  // These become part of a URL below, so only allow a small whole number and
+  // plain file names. The workflow repeats the same checks.
+  const { season } = annotation;
+  if (!Number.isInteger(season) || season < 1 || season > 99) return { error: 'Unknown letter.' };
+  if (!/^[a-z0-9_-]{1,100}$/.test(annotation.episode)) return { error: 'Unknown letter.' };
   if (annotation.highlight.length < 3) return { error: 'Please select some text from the letter.' };
   if (annotation.highlight.length > MAX_HIGHLIGHT) return { error: 'Please select a shorter passage.' };
   if (!annotation.note) return { error: 'Please write a note.' };
@@ -111,8 +117,8 @@ async function isHuman(token, env) {
 }
 
 // The highlighted passage must really appear in the published letter.
-async function isInLetter({ episode, highlight }, env) {
-  const res = await fetch(`${env.SITE_URL}/season1/text/${episode}.txt`);
+async function isInLetter({ season, episode, highlight }, env) {
+  const res = await fetch(`${env.SITE_URL}/season${season}/text/${episode}.txt`);
   if (res.status === 404) return false;
   if (!res.ok) throw new Error(`Letter fetch failed: ${res.status}`);
   const squash = (s) => s.replace(/\s+/g, ' ');

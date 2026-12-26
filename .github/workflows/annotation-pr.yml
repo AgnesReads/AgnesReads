@@ -35,19 +35,21 @@ jobs:
           # The issue text is only ever handled as data, never run as code.
           jq -r '.issue.body' "$GITHUB_EVENT_PATH" | tr -d '\r' \
             | sed -n '/^```json$/,/^```$/p' | sed '1d;$d' \
-            | jq -e '{episode, highlight, note, name}
-                | if all(.[]; type == "string" and length > 0)
-                    and (.episode | test("\\A[a-z0-9-]+\\z"))
+            | jq -e '{season: (.season // 1), episode, highlight, note, name}
+                | if (.season | type == "number" and . == floor and . >= 1 and . <= 99)
+                    and all(.episode, .highlight, .note, .name; type == "string" and length > 0)
+                    and (.episode | test("\\A[a-z0-9_-]+\\z"))
                   then . else error("Not a valid annotation") end' > "$tmp/note.json"
           episode=$(jq -r .episode "$tmp/note.json")
-          test -f "season1/text/$episode.txt"
+          season="season$(jq -r .season "$tmp/note.json")"
+          test -f "$season/text/$episode.txt"
 
           # One file per letter: a map from "issue-N" to the note.
-          file="season1/annotations/$episode.json"
-          mkdir -p season1/annotations
+          file="$season/annotations/$episode.json"
+          mkdir -p "$season/annotations"
           [ -f "$file" ] || echo '{}' > "$file"
           jq --arg id "issue-$ISSUE" --slurpfile note "$tmp/note.json" \
-            '.[$id] = ($note[0] | del(.episode))' "$file" > "$tmp/new.json"
+            '.[$id] = ($note[0] | del(.season, .episode))' "$file" > "$tmp/new.json"
           cp "$tmp/new.json" "$file"
 
           git config user.name 'github-actions[bot]'

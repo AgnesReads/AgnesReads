@@ -7,6 +7,9 @@ A small Cloudflare Worker that lets readers submit notes without a GitHub accoun
 3. `.github/workflows/annotation-pr.yml` opens a pull request for that issue.
 4. Merge the PR to publish the note, or close it to reject it.
 
+Every season works the same way: the page sends the letter's season number, and
+the note is saved in that season's `annotations` folder.
+
 Live at: https://agnes-annotations.garyschulte.workers.dev
 
 ## Secrets

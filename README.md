@@ -13,11 +13,12 @@ AgnesReads/
 ├── src/
 │   ├── tts_letter.py   # Zero-shot voice synthesis script
 │   └── audio/          # Reference audio from memoir DVD
-└── season1/
-    ├── audio/          # MP3 readings
-    ├── pdf/            # Original scanned letters
-    ├── text/           # Transcribed text
-    └── annotations/    # Published reader notes, one file per letter
+├── season1/
+│   ├── audio/          # MP3 readings
+│   ├── pdf/            # Original scanned letters
+│   ├── text/           # Transcribed text
+│   └── annotations/    # Published reader notes, one file per letter
+└── season2/            # Same layout as season1
 ```
 
 ## Episodes
@@ -36,11 +37,17 @@ Each episode is configured in the `EPISODES` array at the top of `index.html`:
 }
 ```
 
-The `id` field maps to these files:
-- `season1/audio/{id}.mp3`
-- `season1/pdf/{id}.pdf`
-- `season1/text/{id}.txt`
-- `season1/annotations/{id}.json` (only if the letter has notes)
+The `season` and `id` fields map to these files:
+- `season{season}/audio/{id}.mp3` (optional: the player is hidden without one)
+- `season{season}/pdf/{id}.pdf`
+- `season{season}/text/{id}.txt`
+- `season{season}/annotations/{id}.json` (only if the letter has notes)
+
+Each season is a tab on the front page. To start a new one, add its folder and
+give its episodes the new `season` number.
+
+An `id` may only contain lowercase letters, digits, `-` and `_`. The annotation
+worker and workflow refuse notes on any other name.
 
 ## OCR & Transcription
 

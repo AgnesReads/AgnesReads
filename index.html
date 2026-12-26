@@ -68,16 +68,33 @@
     }
     .site-intro p { margin: 0 0 0.6rem; }
 
-    /* ── Season nav / tabs ──────────────────────────── */
-    .season-section {
-      margin: 2rem 0;
-    }
-    .season-title {
-      font-size: 1.5rem;
-      margin: 0 0 0.75rem;
-      padding-bottom: 0.5rem;
+    /* ── Season tabs ────────────────────────────────── */
+    .season-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin: 2rem 0 0.75rem;
       border-bottom: 2px solid #333;
+    }
+    .season-tabs a {
+      padding: 0.5rem 1.25rem;
+      font-size: 1.2rem;
       letter-spacing: 0.02em;
+      color: #555;
+      background: #f4f1ec;
+      border: 1px solid #ddd;
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+    .season-tabs a:hover {
+      background: #e8e4df;
+    }
+    .season-tabs a[aria-current] {
+      color: #fff;
+      background: #333;
+      border-color: #333;
     }
 
     /* ── Episode list (landing) ─────────────────────── */
@@ -615,14 +632,11 @@
       <div class="site-intro">
         <p>Hello, it's Agnes. Well, sort of. I'm no longer around to read my old letters aloud, so my family went and taught a computer to do my voice. It never once had to haul straw or practice the trombone, but it does its best.</p>
         <p>The letters are the real thing, with a few from Dad for good measure. The voice, the little summaries, and this introduction are just the family putting words in my mouth. If you spot a mistake I blame the computer.  Highlight the text to leave a comment or add some color.</p>
-        <p>This is Season 1. Season 2 is on its way, because it turns out we wrote a lot of letters back then.</p>
+        <p>There are two seasons now, because it turns out we wrote a lot of letters back then. Season 2 is mostly Mother's, and the readings for those are still on their way.</p>
       </div>
-      <section class="season-section" id="season-1-section">
-        <h2 class="season-title">Season 1</h2>
-        <ul class="episode-list" id="episode-list-1">
-          <!-- populated by JS -->
-        </ul>
-      </section>
+      <!-- both populated by JS -->
+      <nav class="season-tabs" id="seasonTabs" aria-label="Seasons"></nav>
+      <ul class="episode-list" id="episodeList"></ul>
     </div>
 
     <!-- ═══ VIEW: EPISODE READER (DETAIL) ═══ -->
@@ -734,7 +748,7 @@
   </div>
 
   <footer>
-    Agnes Reads &middot; Season 1 &middot; Family archive
+    Agnes Reads &middot; Family archive
     <br>
     <button id="resizeBtn" class="resize-btn" title="Open in new window">
       ⛶ Pop out
@@ -743,16 +757,18 @@
 
   <!-- ════════════════════════════════════════════════════════════
        CONFIG &mdash; Edit this block to add/edit episodes.
-       Each entry maps to files under season1/:
-         audio/SEASON-ID.mp3
-         pdf/SEASON-ID.pdf
-         text/SEASON-ID.txt
-       The SEASON-ID is the "id" field below (filename without
-       extension, used as the audio/pdf/txt basename).
+       Each entry maps to files under seasonN/, where N is its "season":
+         audio/ID.mp3   (optional: without one, the player is hidden)
+         pdf/ID.pdf
+         text/ID.txt
+       ID is the "id" field below (the filename without extension). Use
+       only lowercase letters, digits, - and _, or readers' notes on that
+       letter will be refused. A new season gets its own tab.
   ═════════════════════════════════════════════════════════════ -->
   <script>
     // ── SITE CONFIG ─────────────────────────────────────────────
-    // To add a new episode, add an entry to this array.
+    // To add a new episode, add an entry to the end of its season. Links
+    // use the position in this array, so inserting earlier changes them.
     // The "id" should match the filename (without extension)
     // of the text, audio, and pdf files.
     const EPISODES = [
@@ -848,24 +864,160 @@
         readers: "Agnes",
         duration: "5 min",
         description: "I wrote from Seattle in October 1944, while at work on the swing shift, where I had been cleaning inside a B-29 wing and passed out from the fumes. I was delighted that Betty might come to Seattle for the winter to work at Boeing. I also shared news of Shanghai and Virginia, Betty Clossen's coming wedding, a fried chicken dinner with friends, and a Boeing dance, and I looked forward to rejoining the choir and band."
+      },
+      {
+        id: "1938-06-04-mother-to-edna",
+        title: "Letter from Mother to Edna",
+        date: "1938-06-04",
+        season: 2,
+        description: "Mother wrote to Edna on a beautiful June day in 1938, while I was in town with Ruth and the two little boys to see \"Snow White\". She was glad that Donald had found a job in road construction that paid real money, though she worried about his safety. She also wrote about the garden, sprouting potatoes in the cellar, and cooking for eleven in the middle of her house cleaning, and she hoped Edna would come for a visit that summer."
+      },
+      {
+        id: "1942-03-01-mother-to-son",
+        title: "Letter from Mother to Donald",
+        date: "1942-03-01",
+        season: 2,
+        description: "Mother wrote to Donald in March 1942, while Edna and little Donna were staying with us and he was due in two weeks. She thought Donna was the cutest child she ever saw, even if Donna did not like the pigs. She told of an evening at Howard Watt's to see the pictures, with Edna explaining them, and hoped Donald could stay as long as possible, because the war was going to take so many sons from home."
+      },
+      {
+        id: "1942-06-08-mother-to-children",
+        title: "Letter from Mother to the Children",
+        date: "1942-06-08",
+        season: 2,
+        description: "Mother wrote in June 1942 to Donald and Edna in Seattle, full of questions about their new house, the neighbors, the blackouts, and whether Donna ever got lost in the front yard. She had made me a nice short coat out of Edna's green one. She also wrote about Junior's plans to join the army before it was over, and how hard it was for her that he and Dad could not get along."
+      },
+      {
+        id: "1942-07-07-mother-to-children",
+        title: "Letter from Mother to the Children",
+        date: "1942-07-07",
+        season: 2,
+        description: "Mother wrote in July 1942 about a trip to Sheridan that could have ended much worse. A car with bad brakes ran into the back of theirs near Tunnel Hill and threw Robert and Bill out, and Robert had to stay in the hospital with cuts on his head and leg. I had stayed behind to plan a picnic for Junior, Virginia, and Johnny Kern. She also wrote about strawberries, canning, and a garden too dry even for the weeds."
+      },
+      {
+        id: "1943-06-27-mother-to-children",
+        title: "Letter from Mother to the Children",
+        date: "1943-06-27",
+        season: 2,
+        description: "Mother wrote on a Sunday night in June 1943, worried because only one letter had come from Junior, who was in bomb disposal and had probably sailed for the Pacific. Dad had sold twelve horses, and was measuring my baritone for a case so that I could take it to Meadowlark camp. She also told of taking ice cream and cake over to see Scott Watt before he left for Ames."
+      },
+      {
+        id: "1944-04-12-mother-to-edna",
+        title: "Letter from Mother to Edna",
+        date: "1944-04-12",
+        season: 2,
+        description: "Mother wrote to Edna in April 1944 from the hospital, where she had gone back to nursing on the night shift, lame leg and all. Ruth was looking after the house and the boarders at home. Mother wrote about Betty and Alex, her relief when two letters came from Junior, and how much she missed Robert. It was her longest letter in a long time, and she said she was homesick to see me."
+      },
+      {
+        id: "1944-07-18-unknown-to-ruth-et-al",
+        title: "Letter from Betty and Alex to Ruth and Everybody",
+        date: "1944-07-18",
+        season: 2,
+        description: "Betty wrote in July 1944, newly married and setting up housekeeping in a little apartment for five dollars a week. She told of pacing the floor for three days until Alex came in, cooking him his first breakfast, and doing battle with a pie crust and an oven that was a tin box on a kerosene burner. She expected the boys to go overseas that fall, and looked forward to all of us being together again after the war."
+      },
+      {
+        id: "1944-07-26-mother-pearl-mcneese-to-ruth-edna",
+        title: "Letter from Mother to Ruth and Edna",
+        date: "1944-07-26",
+        season: 2,
+        description: "Mother wrote in July 1944 from the hospital in Buffalo, where Robert was staying with her and hating it. Donald had just left, and she was anxious to hear how he liked it there. She missed Ruth, who was visiting Edna in Seattle, but did not want her coming home before she was ready. She read Betty's latest letter over and over, and said we had no secrets in our family that she knew of."
+      },
+      {
+        id: "1944-08-20-agnes-to-don-dedna-donnie-elden",
+        title: "Letter from Agnes to Don, Edna, Donnie, and Elden",
+        date: "1944-08-20",
+        season: 2,
+        description: "I wrote from Seattle in August 1944, soon after the family had gone and left me on my own. It felt sort of funny to be alone, but I was glad they were still my guardians. Charlie Heath called out of the blue and took me out to dinner, and the girls in the house all wondered how I managed it. I also wrote about finals week and the beautiful weather, and finished up hungry, because it turned out the house served no dinner on Sundays."
+      },
+      {
+        id: "1944-09-06-agnes-to-don-edna-donnie-elden",
+        title: "Letter from Agnes to Don, Edna, Donnie, and Elden",
+        date: "1944-09-06",
+        season: 2,
+        description: "I wrote from Seattle in September 1944, having finally found out that the family was in Alaska. I told them about a perfect Sunday on Camano Island with friends, with archery, clam hunting, fishing, and a swim. I also reported straight B's, even in harmony, which was the hardest five hours I ever worked for, and my plans to go canoeing on Lake Washington."
+      },
+      {
+        id: "1946-07-11-mother-to-don-and-edna",
+        title: "Letter from Mother to Don and Edna",
+        date: "1946-07-11",
+        season: 2,
+        description: "Mother wrote in July 1946 from the mountains, where she was cooking for the summer and liking it well enough to plan on coming back. The beginning of the letter is missing. She was thrilled that Donald and Edna were returning, and offered to save them a house in Buffalo. I was staying at Junior's, where there was a new baby. She was reading Ernie Pyle's \"Brave Men\", a few minutes at a time."
+      },
+      {
+        id: "1953-08-29-mother-to-children",
+        title: "Letter from Mother to the Children",
+        date: "1953-08-29",
+        season: 2,
+        description: "Mother wrote in August 1953, when she was nursing on the maternity floor and about to start a night course. In between canning, watering the garden, and feeding two ducks, she had been through Yellowstone Park with Lucy and Grant Neilson, 450 miles in one day in their '52 Buick. She also wrote about a polio scare, her new Sister Kenny watch, and some pictures of the baby."
+      },
+      {
+        id: "no_date-dad-to-edna-donald-children",
+        title: "Letter from Mother to Edna, Donald, and the Children",
+        date: "Undated",
+        season: 2,
+        description: "Mother wrote in the middle of moving house, with one room freshly painted, all the others still to do, and everyone down with colds and the flu. I was too busy helping Dad to get to my own room. She told all about Betty's nursing graduation, in a church decorated with snapdragons and roses, where the ten graduates wore their blue capes buttoned back so that the red lining showed."
+      },
+      {
+        id: "no_date-decoration-day-dad-to-edna-donald-donnie",
+        title: "Letter from Mother to Edna, Donald, and Donna",
+        date: "Decoration Day, year unknown",
+        season: 2,
+        description: "Mother wrote on Decoration Day, after so much rain that we needed chains on the car to get to town. She told of the service at the cemetery, and of the funeral that afternoon for Robert McAdoo, a boy in my class who died after a high wind swamped a rowboat on Lake De Smet. She also wrote about her garden, and a rug that covered the holes in the old kitchen linoleum."
+      },
+      {
+        id: "no_date-mother-to-children",
+        title: "Letter from Mother to the Children",
+        date: "Undated, probably September 1944",
+        season: 2,
+        description: "Mother wrote on her last night at the nurses' apartment before taking her things home. She was glad I wanted to go to school, and thanked Donald and Edna for what they were doing for me and had done for Ruth. Robert and Bill had both ridden at the fair, and both came in third. She was already getting Junior's Christmas package ready."
+      },
+      {
+        id: "no_date-ruth-and-virgil-to-agnes-and-edna",
+        title: "Letter from Ruth and Virgil to Agnes and Edna",
+        date: "Undated",
+        season: 2,
+        description: "Ruth wrote a short note to thank Edna and me for a picture. She told of a call from Scott as he came through Sheridan, a big yellow plant with fifteen blooms on it, and visits from the children once a week. The cold weather was hard on Virgil's lungs, but she could walk without her cane in the house, and said she was doing real good."
+      },
+      {
+        id: "xxxx-06-01-mother-to-agnes",
+        title: "Letter from Mother to Agnes",
+        date: "June 1, probably 1944",
+        season: 2,
+        description: "Mother wrote to me about her night work at the hospital in Buffalo. One night the smell of ether was too much like the last night she had stayed with Dad, and she lost her nerve, until like a flash it came back. On Decoration Day she and Ruth had walked out to the graves with lilacs, tulips, and iris, and she planted a white petunia for Dad. She also passed along a good recipe for cocoa."
+      },
+      {
+        id: "xxxx-07-19-mother-to-ruth-agnes-edna",
+        title: "Letter from Mother to Ruth, Agnes, and Edna",
+        date: "July 19, probably 1944",
+        season: 2,
+        description: "Mother wrote to all three of us over a few quiet nights at the hospital, where one of her five patients was a jeweler who had been found with a pistol in his things. She told of Robert sleeping outdoors under a tarp on the clothesline, peas from the garden, and two lovely white kittens. She wished she could have come to see us too, and hoped that another year of nursing would make her independent."
+      },
+      {
+        id: "xxxx-09-03-unknown-to-edna-donald-donna-elden",
+        title: "Letter from Mother to Edna, Donald, Donna, and Eldon",
+        date: "September 3, probably 1944",
+        season: 2,
+        description: "Mother wrote on a Sunday, with two nights left at the hospital before going home to cook for the school children. Betty and Alex were on their way, and she was thrilled to be meeting her son-in-law. She planned to cook him the young turkey that Bill had won at the fair by guessing the beans in a jar. She also wrote about sitting with patients at the end, and how helping them may have taken the sting out of losing Dad."
       }
     ];
 
+    const SEASONS = [...new Set(EPISODES.map(ep => ep.season))].sort((a, b) => a - b);
+
     // ── Helper: build resource paths ─────────────────────────
-    function audioSrc(id)    { return `season1/audio/${id}.mp3`; }
-    function pdfSrc(id)      { return `season1/pdf/${id}.pdf`; }
-    function textSrc(id)     { return `season1/text/${id}.txt`; }
-    function annotationSrc(id) { return `season1/annotations/${id}.json`; }
-    function episodeId(num)  { return `letter-${String(num).padStart(3,'0')}`; }
+    function audioSrc(ep)      { return `season${ep.season}/audio/${ep.id}.mp3`; }
+    function pdfSrc(ep)        { return `season${ep.season}/pdf/${ep.id}.pdf`; }
+    function textSrc(ep)       { return `season${ep.season}/text/${ep.id}.txt`; }
+    function annotationSrc(ep) { return `season${ep.season}/annotations/${ep.id}.json`; }
 
     // ── State ─────────────────────────────────────────────────
+    let currentSeason = SEASONS[0];
     let currentIdx = -1;
-    let currentEpisodeId = null;
+    let currentEpisode = null;
 
     // ── DOM refs ──────────────────────────────────────────────
     const viewList   = document.getElementById('view-list');
     const viewReader = document.getElementById('view-reader');
-    const episodeListEl = document.getElementById('episode-list-1');
+    const seasonTabs = document.getElementById('seasonTabs');
+    const episodeListEl = document.getElementById('episodeList');
 
     const readerTitle    = document.getElementById('readerTitle');
     const readerSubtitle = document.getElementById('readerSubtitle');
@@ -885,50 +1037,35 @@
 
     // ── Boot ──────────────────────────────────────────────────
     function init() {
-      buildEpisodeList();
-      // If no episode in URL hash, show list
-      if (location.hash.length > 1) {
-        onHashChange();
-      } else {
-        showList();
-      }
+      seasonTabs.innerHTML = SEASONS.map(n => `<a href="#season/${n}">Season ${n}</a>`).join('');
+      onHashChange();
     }
 
     // ── Hash-based routing ─────────────────────────────────────
+    // #letter/N opens a letter (its position in EPISODES), #season/N a tab.
+    // Anything else shows the first season.
     function onHashChange() {
-      const hash = location.hash.slice(1);
-      if (hash.startsWith('letter/')) {
-        const idx = parseInt(hash.slice(7), 10);
-        if (idx >= 0 && idx < EPISODES.length) {
-          showReader(idx);
-          return;
-        }
-      }
-      showList();
+      const [, view, digits] = location.hash.match(/^#(letter|season)\/(\d+)$/) || [];
+      const n = Number(digits);
+      if (view === 'letter' && EPISODES[n]) showReader(n);
+      else showList(view === 'season' && SEASONS.includes(n) ? n : SEASONS[0]);
     }
 
     window.addEventListener('hashchange', onHashChange);
 
     // ── List ──────────────────────────────────────────────────
     function buildEpisodeList() {
-      // Group episodes by season (currently only season 1)
-      const seasons = {};
-      EPISODES.forEach((ep, i) => {
-        const s = ep.season || 1;
-        if (!seasons[s]) seasons[s] = [];
-        seasons[s].push({ ...ep, index: i });
-      });
+      // Sort by id: chronological order, with undated letters last
+      const sorted = EPISODES
+        .map((ep, index) => ({ ...ep, index }))
+        .filter(ep => ep.season === currentSeason)
+        .sort((a, b) => a.id.localeCompare(b.id));
 
       let html = '';
-      // For now just season 1; we could iterate seasons if needed
-      const s1 = seasons[1] || [];
-      // Sort episodes by id (chronological order)
-      const sorted = [...s1].sort((a, b) => a.id.localeCompare(b.id));
-
       sorted.forEach(ep => {
         html += `<li>
           <a href="#letter/${ep.index}">
-            <span class="episode-meta">${ep.date}</span>
+            <span class="episode-meta">${escHtml(ep.date)}</span>
             <h3 class="episode-label">${escHtml(ep.title)}</h3>
             <p class="episode-desc">${escHtml(ep.description)}</p>
           </a>
@@ -937,21 +1074,40 @@
       episodeListEl.innerHTML = html;
     }
 
-    function showList() {
+    function showList(season) {
       hideNote();
       pauseAudio();
+      currentSeason = season;
+      for (const tab of seasonTabs.children) {
+        if (tab.hash === `#season/${season}`) tab.setAttribute('aria-current', 'page');
+        else tab.removeAttribute('aria-current');
+      }
+      buildEpisodeList();
+      // Coming back from a letter starts at the top; switching tabs stays put.
+      const wasReading = viewReader.classList.contains('active');
       viewReader.classList.remove('active');
       viewList.style.display = 'block';
-      window.scrollTo(0, 0);
+      if (wasReading) window.scrollTo(0, 0);
+    }
+
+    // Back to the tab this letter belongs to
+    function leaveReader() {
+      location.hash = `#season/${currentSeason}`;
+    }
+
+    // Previous (-1) or next (1) letter, within the same season
+    function stepEpisode(delta) {
+      const idx = currentIdx + delta;
+      if (EPISODES[idx]?.season === currentSeason) location.hash = `#letter/${idx}`;
     }
 
     function showReader(idx) {
       const ep = EPISODES[idx];
-      if (!ep) { showList(); return; }
 
       hideNote();
+      currentSeason = ep.season;
       currentIdx = idx;
-      currentEpisodeId = ep.id;
+      currentEpisode = ep;
       viewList.style.display = 'none';
       viewReader.classList.add('active');
 
@@ -967,7 +1123,7 @@
 
       // Audio
       playerEl.style.display = '';
-      audioEl.src = audioSrc(ep.id);
+      audioEl.src = audioSrc(ep);
       playerTrack.textContent = ep.title;
       durationEl.textContent = '\u2013:\u2013\u2013';
       progressFill.style.width = '0%';
@@ -975,35 +1131,35 @@
       playBtn.textContent = '\u25B6';
 
       // PDF
-      showScans(ep.id);
+      showScans(ep);
 
       // Text
       letterTextEl.innerHTML = '<span class="loading">Loading\u2026</span>';
       textDownloads.innerHTML = '';
 
-      loadLetterText(ep.id);
+      loadLetterText(ep);
     }
 
-    function loadLetterText(id) {
-      const url = textSrc(id);
+    function loadLetterText(ep) {
+      const url = textSrc(ep);
       const letter = fetch(url).then(r => {
         if (!r.ok) throw new Error(r.status);
         return r.text();
       });
-      Promise.all([letter, loadAnnotations(id)])
+      Promise.all([letter, loadAnnotations(ep)])
         .then(([text, notes]) => {
-          if (id !== currentEpisodeId) return; // reader has moved to another letter
+          if (ep !== currentEpisode) return; // reader has moved to another letter
           letterTextEl.innerHTML = applyAnnotations(text, notes);
-          addTextDownloads(id);
+          addTextDownloads(ep);
         })
         .catch(() => {
           letterTextEl.innerHTML =
-            '<em>Could not load text. <a href="' + textSrc(id) + '">Download here.</a></em>';
+            '<em>Could not load text. <a href="' + url + '">Download here.</a></em>';
         });
     }
 
     // ── Annotations ─────────────────────────────────────────────
-    // Published notes live in season1/annotations/, one file per letter:
+    // Published notes live in seasonN/annotations/, one file per letter:
     //   { "issue-12": { highlight, note, name }, ... }
     // Notes this reader has submitted are also kept in their own browser and
     // shown as provisional until the same id appears in the published file.
@@ -1030,16 +1186,16 @@
       writeProvisional(all);
     }
 
-    async function loadAnnotations(episodeId) {
+    async function loadAnnotations(ep) {
       let published = {};
       try {
         // no-cache: check for a newer file, so published notes show up promptly
-        const res = await fetch(annotationSrc(episodeId), { cache: 'no-cache' });
+        const res = await fetch(annotationSrc(ep), { cache: 'no-cache' });
         if (res.ok) published = await res.json();
       } catch { /* the letter is still readable without notes */ }
 
       const all = readProvisional();
-      const mine = all[episodeId] || {};
+      const mine = all[ep.id] || {};
       const done = Object.keys(mine).filter(id => id in published);
       if (done.length) {
         done.forEach(id => delete mine[id]);
@@ -1097,8 +1253,8 @@
       return html + escHtml(text.slice(pos));
     }
 
-    function addTextDownloads(id) {
-      const url = textSrc(id);
+    function addTextDownloads(ep) {
+      const url = textSrc(ep);
       const blobUrl = url; // just the path; link downloads
       textDownloads.innerHTML =
         '<a href="' + url + '" download>\u2B07 .txt</a>';
@@ -1155,9 +1311,9 @@
     // fails, fall back to the browser's own viewer, and then to just the link.
     let scansObserver;
 
-    function showScans(id) {
+    function showScans(ep) {
       if (scansObserver) scansObserver.disconnect();
-      pdfLink.href = pdfSrc(id);
+      pdfLink.href = pdfSrc(ep);
       pdfFrame.style.display = 'none';
       pdfFrame.removeAttribute('data');
       pdfPages.innerHTML = '<span class="loading">Loading\u2026</span>';
@@ -1166,29 +1322,29 @@
       scansObserver = new IntersectionObserver(entries => {
         if (!entries.some(e => e.isIntersecting)) return;
         scansObserver.disconnect();
-        drawPdf(id).catch(err => {
+        drawPdf(ep).catch(err => {
           console.error(err);
-          if (id === currentEpisodeId) showScansFallback(id);
+          if (ep === currentEpisode) showScansFallback(ep);
         });
       }, { rootMargin: '600px' });
       scansObserver.observe(pdfPages);
     }
 
-    function showScansFallback(id) {
+    function showScansFallback(ep) {
       if (navigator.pdfViewerEnabled) {
         pdfPages.textContent = '';
-        pdfFrame.data = pdfSrc(id);
+        pdfFrame.data = pdfSrc(ep);
         pdfFrame.style.display = '';
       } else {
         pdfPages.textContent = 'Could not show the scans here. Use the link below to open them.';
       }
     }
 
-    async function drawPdf(id) {
+    async function drawPdf(ep) {
       const pdfjs = await import('./vendor/pdfjs/pdf.min.mjs');
       const base = new URL('vendor/pdfjs/', document.baseURI).href;
       pdfjs.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
-      const task = pdfjs.getDocument({ url: pdfSrc(id), wasmUrl: base + 'wasm/' });
+      const task = pdfjs.getDocument({ url: pdfSrc(ep), wasmUrl: base + 'wasm/' });
       try {
         const pdf = await task.promise;
         for (let n = 1; n <= pdf.numPages; n++) {
@@ -1201,7 +1357,7 @@
           canvas.setAttribute('role', 'img');
           canvas.setAttribute('aria-label', `Scan of page ${n} of ${pdf.numPages}`);
           await page.render({ canvas, viewport }).promise;
-          if (id !== currentEpisodeId) return; // reader has moved to another letter
+          if (ep !== currentEpisode) return; // reader has moved to another letter
           if (n === 1) pdfPages.textContent = '';
           pdfPages.append(canvas);
         }
@@ -1213,24 +1369,17 @@
     // Back + nav listeners
     document.getElementById('backToList').addEventListener('click', e => {
       e.preventDefault();
-      // Clear the hash so the URL changes and future clicks on the same
-      // episode link will trigger hashchange
-      history.pushState(null, '', location.pathname + location.search);
-      showList();
+      leaveReader();
     });
 
     document.getElementById('prevEp').addEventListener('click', e => {
       e.preventDefault();
-      if (currentIdx > 0) {
-        location.hash = '#letter/' + (currentIdx - 1);
-      }
+      stepEpisode(-1);
     });
 
     document.getElementById('nextEp').addEventListener('click', e => {
       e.preventDefault();
-      if (currentIdx < EPISODES.length - 1) {
-        location.hash = '#letter/' + (currentIdx + 1);
-      }
+      stepEpisode(1);
     });
 
     // ── Keyboard shortcuts ────────────────────────────────────
@@ -1243,13 +1392,12 @@
       // Don't hijack when user is in an input/textarea
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
 
-      if (e.key === 'ArrowLeft' && currentIdx > 0) {
-        location.hash = '#letter/' + (currentIdx - 1);
-      } else if (e.key === 'ArrowRight' && currentIdx < EPISODES.length - 1) {
-        location.hash = '#letter/' + (currentIdx + 1);
+      if (e.key === 'ArrowLeft') {
+        stepEpisode(-1);
+      } else if (e.key === 'ArrowRight') {
+        stepEpisode(1);
       } else if (e.key === 'Escape') {
-        history.pushState(null, '', location.pathname + location.search);
-        showList();
+        leaveReader();
       } else if (e.key === ' ') {
         // Only toggle if in reader
         if (viewReader.classList.contains('active') && !audioEl.error) {
@@ -1359,7 +1507,7 @@
 
       showError('');
       submitAnnotation.disabled = true;
-      const episode = currentEpisodeId;
+      const ep = currentEpisode;
       const highlight = selectedTextToAnnotate;
       const note = annotationContext.value.trim();
       const name = annotationName.value.trim() || 'Anonymous';
@@ -1367,12 +1515,12 @@
         const res = await fetch(ANNOTATION_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ episode, highlight, note, name, turnstileToken })
+          body: JSON.stringify({ season: ep.season, episode: ep.id, highlight, note, name, turnstileToken })
         });
         if (res.ok) {
           const { id } = await res.json();
-          addProvisional(episode, id, { highlight, note, name });
-          loadLetterText(episode);
+          addProvisional(ep.id, id, { highlight, note, name });
+          if (ep === currentEpisode) loadLetterText(ep);
           annotationForm.style.display = 'none';
           annotationResult.style.display = 'block';
         } else {
